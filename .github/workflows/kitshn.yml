@@ -84,7 +84,7 @@ jobs:
     if: >-
       !cancelled() && !failure() &&
       (github.event_name != 'pull_request' || github.event.action == 'closed' || needs.book.result == 'success')
-    uses: Yarden-zamir/kitshn/.github/workflows/kitshn2-deploy.yml@main
+    uses: Yarden-zamir/kitshn/.github/workflows/kitshn-deploy.yml@main
     with:
       artifacts: ${{ needs.book.result == 'success' && '{"book":{"name":"book-web","path":"books/eli-raz/dist/release/web"}}' || '' }}
     secrets: inherit
