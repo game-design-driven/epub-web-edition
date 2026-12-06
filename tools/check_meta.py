@@ -9,7 +9,8 @@ Usage: uv run tools/check_meta.py WEB_DIR [APP_JSON]
 - In every HTML page of WEB_DIR, og:url, og:image, og:image:secure_url, twitter:image and link rel=canonical are
   absolute https addresses. Preview services (WhatsApp, Telegram, X) ignore a relative address.
 - With APP_JSON (the site's one URL setting, read by tools/web/96_app.py): the home page has og:url, og:image and
-  twitter:image, each starting with its "url", and the host of that url is a deploy address in kitshn.config.ts.
+  twitter:image, each starting with its "url", and the host (or bare hostname label) of that url is a deploy address in
+  kitshn.recipe.ts.
 Called by: books/eli-raz/scripts/check.py (the book, with its app.json) and tools/verify.py (the sample edition,
 which has no app.json and so no preview addresses).
 """
@@ -60,8 +61,10 @@ def problems(web: Path, app_json: Path | None = None) -> list[str]:
     out += [f"index.html: {tag} {home[tag]!r} does not start with {url!r} ({app_json.name})"
             for tag in sorted(REQUIRED_TAGS & home.keys()) if not home[tag].startswith(url)]
     host = url.removeprefix("https://").split("/", 1)[0]
-    if f'"{host}"' not in (ROOT / "kitshn.config.ts").read_text(encoding="utf-8"):
-        out.append(f"{app_json}: the host {host} is not a deploy address in kitshn.config.ts")
+    label = host.split(".", 1)[0]
+    recipe = (ROOT / "kitshn.recipe.ts").read_text(encoding="utf-8")
+    if f'"{host}"' not in recipe and f'"{label}"' not in recipe:
+        out.append(f"{app_json}: the host {host} is not a deploy address in kitshn.recipe.ts")
     return out
 
 
