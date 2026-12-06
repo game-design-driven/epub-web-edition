@@ -1,4 +1,4 @@
-# Deploy both apps of kitshn.config.ts: the sample edition (built in the deploy job) and the Eli Raz edition
+# Deploy both apps of kitshn.recipe.ts: the sample edition (built in the deploy job) and the Eli Raz edition
 # (built in the "book" job). Each pull request also gets a preview of the book; its close tears the preview down.
 # To build and deploy by hand: gh workflow run kitshn.yml -R game-design-driven/epub-web-edition
 on:
