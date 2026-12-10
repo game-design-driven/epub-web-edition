@@ -54,7 +54,7 @@ Where each check runs (.github/workflows/check.yml, one job that builds once and
 
 ## Deploy
 
-- .github/workflows/kitshn.yml: the job "book" runs `books/eli-raz/scripts/check.py --gate` and passes books/eli-raz/dist/release/web as an artifact. The kitshn job then deploys both apps of kitshn.config.ts: the sample ("app") and this book ("book", https://eli-raz.yarden-zamir.com).
+- .github/workflows/kitshn.yml: the job "book" runs `books/eli-raz/scripts/check.py --gate` and passes books/eli-raz/dist/release/web as an artifact. The kitshn job then deploys both apps of kitshn.recipe.ts: the sample ("app") and this book ("book", https://eli-raz.yarden-zamir.com).
 - Read the run log: `gh run list -R game-design-driven/epub-web-edition -w kitshn.yml`. Build and deploy by hand: `gh workflow run kitshn.yml -R Yarden-zamir/epub-web-edition`.
 - The repo is public; its Actions minutes on GitHub-hosted runners are free.
 - Speed: a push that changes nothing the book build reads restores the last checked build (about 1 min from push to live). check.py skips both ingests when the hash of INGEST_INPUTS is unchanged. Whoever makes tools/ingest_pdf.py read a new file or folder adds it to INGEST_INPUTS in books/eli-raz/scripts/check.py, in the same commit. The lane checks (`--compare-ingest`, whenever the ingests run) and the nightly `--full` run fail when one is missing.
@@ -97,7 +97,7 @@ Each file has one owner. Others only read it.
 | site/credits.json | maps agent (first version by the UI agent, from content-data/attribution.md) | {"groups": [{"title": "Hebrew heading", "items": [{"text": "exact credit line", "lang": "en"?, "links"?: {"word in the text": "https URL"}}]}]}. Credits that no map spec names; the footer shows them after the map credits from site/figure-maps/*.json and site/then-now.json |
 | site/data/*.json, site/media/* | as created | data files and public-domain media referenced by the files above |
 
-Pipeline ownership (repo root): UI agent owns tools/build_web.py, tools/verify.py, site/*; the orchestrator owns kitshn.config.ts, .github/workflows/kitshn.yml, books/eli-raz/scripts/check.py, smoke_site.py, record_site.py, .github/workflows/check.yml, pr-text.yml, .github/actions/book-tools, scripts/*.sh, docs/WORKFLOW.md and the eli-raz skills; the EPUB/Kindle quality agent owns tools/ingest_pdf.py, tools/build_epub.py, tools/check_*.py, tools/calibre_view.py, tools/figure_sheets.py.
+Pipeline ownership (repo root): UI agent owns tools/build_web.py, tools/verify.py, site/*; the orchestrator owns kitshn.recipe.ts, .github/workflows/kitshn.yml, books/eli-raz/scripts/check.py, smoke_site.py, record_site.py, .github/workflows/check.yml, pr-text.yml, .github/actions/book-tools, scripts/*.sh, docs/WORKFLOW.md and the eli-raz skills; the EPUB/Kindle quality agent owns tools/ingest_pdf.py, tools/build_epub.py, tools/check_*.py, tools/calibre_view.py, tools/figure_sheets.py.
 
 The UI agent makes tools/build_web.py read these files from the folder that holds enhancements.json, validate them (every element ID must exist in the EPUB), and render them.
 

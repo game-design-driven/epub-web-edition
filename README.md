@@ -19,10 +19,10 @@ Agents start with `CLAUDE.md`. The workflow: `docs/WORKFLOW.md`. The steps from 
 
 ## Deploy
 
-A push to `main` runs `.github/workflows/kitshn.yml`, which deploys both apps of `kitshn.config.ts` with kitshn:
+A push to `main` runs `.github/workflows/kitshn.yml`, which deploys both apps of `kitshn.recipe.ts` with kitshn:
 the sample edition (`app`) and the Eli Raz edition (`book`, built and checked by `books/eli-raz/scripts/check.py`).
-The book deploys first. Three things keep a deploy short:
-- kitshn uploads only files whose hash Cloudflare does not have yet, and both builds are byte-reproducible.
+Both are static sites on the Cloudflare edge (`site()`): kitshn publishes each file of the built folder to R2.
+The book deploys first. Two things keep a deploy short:
 - The workflow keeps the last checked book build under the hash of everything the build reads. A push that changes none of it (for example only the sample) restores that build and skips the build and checks.
 - `check.py` skips both PDF ingests when the hash of their inputs is unchanged (`INGEST_INPUTS`).
 Checks: `.github/workflows/check.yml` checks each pull request, runs every check in the merge queue, and runs a full check on `main` every night (`docs/WORKFLOW.md`, Checks).
@@ -91,5 +91,5 @@ The whole-book reconciliation is complete only when `source.json` is not synthet
 
 ## Deploy
 
-`kitshn.config.ts` deploys `dist/web/` as a static site with kitshn 2 on each push to `main`.
-Each pull request gets a preview.
+`kitshn.recipe.ts` deploys `dist/web/` (the sample) and the Eli Raz edition as static sites with kitshn on each push to `main`.
+Each pull request gets a preview of the Eli Raz edition.

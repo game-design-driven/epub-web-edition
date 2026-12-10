@@ -100,8 +100,8 @@ Generic:
 - Every push to `main` deploys. `main` only moves through the queue, so each deploy is a tested commit.
 
 Here:
-- `.github/workflows/kitshn.yml` builds the book again (`check.py --gate`) and deploys both apps of `kitshn.config.ts` with kitshn: the sample edition and the Eli Raz edition at https://eli-raz.yarden-zamir.com. A failed check deploys nothing; both sites keep their last deploy. Each PR of this repo also gets a preview of the book at epub-web-edition-book-pr-<n>.yarden-zamir.com, built with the light check.
-- `.github/workflows/kitshn-retry.yml` reruns a failed kitshn deploy job once, when its log shows a failure of kitshn or of the network, not of the build.
+- `.github/workflows/kitshn.yml` builds the book again (`check.py --gate`) and deploys both apps of `kitshn.recipe.ts` with kitshn, as static sites on the Cloudflare edge: the sample edition and the Eli Raz edition at https://eli-raz.yarden-zamir.com. A failed check deploys nothing; both sites keep their last deploy. Each PR of this repo also gets a preview of the book at epub-web-edition-book-pr-<n>.yarden-zamir.com, built with the light check.
+- A failed deploy job does not rerun by itself. Rerun its failed jobs from the run page, or with `gh run rerun <run id> --failed`.
 
 ## Public repo hygiene
 
