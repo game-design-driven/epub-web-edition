@@ -124,7 +124,8 @@
 .xp-marks { position: relative; height: 2.75rem; margin: -0.55rem 14px 0; } /* 14px: half the thumb, so marks meet its centre. */
 .xp-mark {
   position: absolute; left: calc(var(--at) * 100%); top: 0; transform: translateX(-50%);
-  min-height: 2.75rem; padding: 0.35rem 0.45rem 0; font-size: 0.75rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+  min-height: 2.75rem; padding: 0.7rem 0.45rem 0; font-size: 0.75rem; font-weight: 600; line-height: 1.2; color: var(--muted);
+  display: flex; align-items: flex-start; white-space: pre; /* A label may hold a line break, so five fit on a phone. */
 }
 .xp-mark::before { content: ""; position: absolute; top: 0; left: 50%; width: 1px; height: 0.4rem; background: var(--muted); }
 .xp-mark[data-edge="start"] { transform: none; padding-left: 0; }
