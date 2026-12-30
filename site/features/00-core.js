@@ -110,6 +110,23 @@ function placeAtJumpLine(el, dy = 0) {
   };
   requestAnimationFrame(() => { correct(); requestAnimationFrame(correct); });
 }
+// A page that still loads can move its target after those two frames (a late font, a figure above that changes height).
+// On arrival, hold the target at the jump line until the page has settled or the reader takes over.
+const SETTLE_MS = 1500;
+function holdAtJumpLine(el) {
+  const until = performance.now() + SETTLE_MS, input = ["wheel", "touchstart", "pointerdown", "keydown"];
+  let held = true;
+  const release = () => { held = false; for (const type of input) removeEventListener(type, release, true); };
+  for (const type of input) addEventListener(type, release, { capture: true, passive: true });
+  const hold = () => {
+    if (!held) return;
+    if (performance.now() > until) { release(); return; }
+    const off = el.getBoundingClientRect().top - jumpOffset();
+    if (Math.abs(off) > 2) scrollBy({ top: off, behavior: "instant" });
+    requestAnimationFrame(hold);
+  };
+  requestAnimationFrame(hold);
+}
 function restorePosition(state) {
   const block = state.anchor && document.getElementById(state.anchor);
   if (block) placeAtJumpLine(block, state.dy);
@@ -308,6 +325,7 @@ if (document.fonts.status !== "loaded") document.fonts.ready.then(sizeDocumentsI
   else if (location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)))) {
     const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
     scrollToElement(el);
+    holdAtJumpLine(el);
     highlight(el);
   }
   history.replaceState({ overlays: [], target: null, marks: [], back: null, ...state, ...position() }, "");
