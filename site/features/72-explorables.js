@@ -9,6 +9,7 @@
 //   view: [x, y, width, height]                   drawing units shown in the canvas (a spec's own "view" wins)
 //   valueParts(value, spec) -> {num, unit, note} the value as text: a number (fixed decimals), its unit and an
 //                                                optional note. Each part sits in a fixed-width slot, so nothing moves.
+//   grip?: "across" | "free"                    arrows on the handle: sideways, or none (it follows a path); default up and down
 //   animated?: true                              water and salt move slowly: env.time runs (FLOW_FPS frames a second at most)
 //   create(spec, env) -> {                       prepares fixed shapes once
 //     draw(ctx, value, env) -> summary string    draws one frame in drawing units. The summary is "headline\nsentence":
@@ -222,6 +223,7 @@ async function setUp(figure, box) {
   handle.setAttribute("aria-hidden", "true"); // The range input is the accessible control.
   const grip = el("span", "xp-grip");
   grip.innerHTML = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 -6.5 L-4 -2.5 M0 -6.5 L4 -2.5 M0 -6.5 V6.5 M0 6.5 L-4 2.5 M0 6.5 L4 2.5"/></svg>';
+  grip.dataset.way = kind.grip ?? "upright";
   handle.append(el("span", "xp-grip-ring"), grip);
   stage.append(canvas, handle);
 
