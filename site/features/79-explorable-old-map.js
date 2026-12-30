@@ -143,17 +143,34 @@ function create(spec, env) {
       c.fillStyle = "rgb(0 0 0 / 0.25)"; c.fillRect(-o, -o, sw + 2 * o, sh + 2 * o);
       c.drawImage(sheet, 0, 0, sw, sh);
     };
-    const still = (key, alpha, paint) => faded(ctx, alpha, () => ctx.drawImage(env.layer(key, view, (c) => { c.imageSmoothingQuality = "high"; lay(c, paint); }), 0, 0, W, H));
+    // The layers of the sheet in its final place. The first draws build them one per frame, before a drag needs them.
+    const settledAt = placement(spec.control.max);
+    const settled = (paint) => (c) => {
+      c.imageSmoothingQuality = "high";
+      c.save(); c.translate(settledAt.x, settledAt.y); c.rotate(settledAt.a); c.scale(settledAt.k, settledAt.k); c.translate(-sw / 2, -sh / 2); paint(c); c.restore();
+    };
+    const layers = {
+      "laid-sheet": settled(paintSheet),
+      "laid-ink": settled((c) => c.drawImage(ink, 0, 0, sw, sh)),
+      "laid-sea": settled((c) => {
+        c.globalAlpha = 0.45; c.fillStyle = env.color("--xp-old-sea"); c.fill(lake);
+        c.globalAlpha = 1; c.strokeStyle = env.color("--xp-trace"); c.lineWidth = 2 / settledAt.k; c.lineJoin = "round"; c.setLineDash([7 / settledAt.k, 5 / settledAt.k]); c.stroke(lakeShore);
+      }),
+      shore: drawShore,
+    };
+    for (const [key, paint] of Object.entries(layers)) {
+      let built = false;
+      env.layer(key, view, (c) => { built = true; paint(c); });
+      if (built) { env.wantsFrame = true; break; }
+    }
+    const still = (key, alpha) => faded(ctx, alpha, () => ctx.drawImage(env.layer(key, view, layers[key]), 0, 0, W, H));
     if (value < TURN[1]) lay(ctx, paintSheet);
     else {
-      still("laid-sheet", paper, paintSheet);
-      still("laid-ink", (1 - paper) * inked, (c) => c.drawImage(ink, 0, 0, sw, sh));
-      still("laid-sea", 1 - paper, (c) => {
-        c.globalAlpha = 0.45; c.fillStyle = env.color("--xp-old-sea"); c.fill(lake);
-        c.globalAlpha = 1; c.strokeStyle = env.color("--xp-trace"); c.lineWidth = 2 / at.k; c.lineJoin = "round"; c.setLineDash([7 / at.k, 5 / at.k]); c.stroke(lakeShore);
-      });
+      still("laid-sheet", paper);
+      still("laid-ink", (1 - paper) * inked);
+      still("laid-sea", 1 - paper);
     }
-    faded(ctx, ramp(value, ...SHORE), () => ctx.drawImage(env.layer("shore", view, drawShore), 0, 0, W, H));
+    still("shore", ramp(value, ...SHORE));
 
     // Places: a ring where the old map has them, a line, and a dot that slides to the real place.
     const named = ramp(value, 22, 34);

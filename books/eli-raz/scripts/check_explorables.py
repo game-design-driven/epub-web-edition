@@ -22,6 +22,7 @@ interaction (each explainer moved through its full range). After a jump to an ex
 not move while the explainer replaces the printed image, nor when the toggle switches between the two.
 Usage: uv run scripts/check_explorables.py WEB_DIR AXE_JS [SHOT_DIR [VIDEO_DIR]] [--perf] [--trace] [--only=FIG[,FIG..]]
 --only checks some figures, for work on one drawing; the full check runs without it.
+--shard=1/3 checks every third figure. check.py runs the shards side by side with --no-perf, then --perf-only alone.
 """
 import functools
 import http.server
@@ -34,7 +35,9 @@ from pathlib import Path
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeout, sync_playwright
 
 ci = os.environ.get("GITHUB_ACTIONS") == "true"
-perf = "--perf" in sys.argv or ci
+perf_only = "--perf-only" in sys.argv
+perf = "--perf" in sys.argv or perf_only or (ci and "--no-perf" not in sys.argv)
+shard, shards = (int(x) for x in next((a.removeprefix("--shard=") for a in sys.argv if a.startswith("--shard=")), "1/1").split("/"))
 trace = "--trace" in sys.argv
 only = {fig for a in sys.argv if a.startswith("--only=") for fig in a.removeprefix("--only=").split(",")}
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -166,11 +169,12 @@ with sync_playwright() as p:
             ids = page.eval_on_selector_all("figure.has-explorable", "els => els.map(e => e.id)")
             if missing := only - set(ids):
                 sys.exit(f"--only: no explainer in {sorted(missing)}")
-            ids = [i for i in ids if not only or i in only]
+            ids = [i for i in ids if not only or i in only][shard - 1::shards]
+            tested = [] if perf_only else ids  # The speed test runs alone: other browsers at the same time would slow it.
             if not ids:
                 problems.append("no figure.has-explorable in the page")
             page.add_script_tag(path=str(AXE))
-            for fig_id in ids:
+            for fig_id in tested:
                 where = f"{fig_id} {width} {scheme}"
                 try:
                     fig, slider = open_explainer(page, fig_id)
@@ -274,7 +278,7 @@ with sync_playwright() as p:
     # printed image, and the toggle between the two does not move it either (scroll anchoring can shift the page).
     for width, height in ((393, 852), (1280, 900)):
         page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
-        for fig_id in ids:
+        for fig_id in tested:
             where = f"{fig_id} {width} jump"
             page.goto(f"{URL}#{fig_id}", wait_until="load", timeout=90000)
             fig = page.locator(f"#{fig_id}")
@@ -321,7 +325,7 @@ with sync_playwright() as p:
         touch("touchEnd")
         page.wait_for_timeout(500)
 
-    for fig_id in ids:
+    for fig_id in tested:
         where = f"{fig_id} touch"
         fig, slider = open_explainer(page, fig_id)
         page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-stage").element_handle())
@@ -397,7 +401,7 @@ with sync_playwright() as p:
         videos.mkdir(parents=True, exist_ok=True)
         for name, size in (("phone", {"width": 393, "height": 852}), ("desktop", {"width": 1280, "height": 800})):
             for fig_id in ids:
-                tmp = videos / "tmp"
+                tmp = videos / f"tmp-{shard}"  # Shards record at the same time.
                 phone = name == "phone"
                 context = browser.new_context(viewport=size, record_video_dir=str(tmp), record_video_size=size,
                                               reduced_motion="no-preference", has_touch=phone, is_mobile=phone)
@@ -437,34 +441,6 @@ with sync_playwright() as p:
                 video = page.video
                 context.close()
                 shutil.move(video.path(), videos / f"{fig_id}-{name}.webm")
-                shutil.rmtree(tmp, ignore_errors=True)
-        # PR media: the sinkhole explainer at phone width, light and dark: the level drops from 400 to 430 m while
-        # the water flows (video), and stills at 400, 415 and 430 m.
-        if "fig-a14-07" in ids:
-            for scheme in ("light", "dark"):
-                tmp = videos / "tmp"
-                size = {"width": 393, "height": 852}
-                context = browser.new_context(viewport=size, record_video_dir=str(tmp), record_video_size=size, color_scheme=scheme,
-                                              reduced_motion="no-preference", has_touch=True, is_mobile=True)
-                page = context.new_page()
-                page.goto(URL, wait_until="load", timeout=90000)
-                fig, slider = open_explainer(page, "fig-a14-07")
-                page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-stage").element_handle())
-                page.wait_for_timeout(2600)  # The first-view hint plays and ends.
-                set_level = "(el, v) => { el.value = String(v); el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); }"
-                slider.evaluate(set_level, 400)
-                page.wait_for_timeout(1500)
-                for level in range(400, 431):
-                    slider.evaluate(set_level, level)
-                    page.wait_for_timeout(110)
-                page.wait_for_timeout(2000)
-                for level in (400, 415, 430):
-                    slider.evaluate(set_level, level)
-                    page.wait_for_timeout(700)
-                    shot(page, fig.locator(".explorable"), videos / f"pr-sinkholes-phone-{scheme}-{level}.png")
-                video = page.video
-                context.close()
-                shutil.move(video.path(), videos / f"pr-sinkholes-phone-{scheme}.webm")
                 shutil.rmtree(tmp, ignore_errors=True)
     browser.close()
 srv.shutdown()
