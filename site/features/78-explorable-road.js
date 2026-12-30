@@ -209,7 +209,8 @@ function create(spec, env) {
     car(ctx, x, ROAD_FRONT - 5 + dip(x), Math.atan((dip(x + 14) - dip(x - 14)) / 28), 0);
   }
 
-  function draw(ctx, v) {
+  function draw(ctx, value) {
+    const v = clamp(value, 0, 100);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, PANEL); ctx.clip();
     plain(ctx, v);
@@ -235,8 +236,11 @@ function create(spec, env) {
   }
 
   // The handle sits on the shoulder of the hole, which moves up and out; a drag takes the nearest point of that way.
-  const way = Array.from({ length: 101 }, (_, v) => [MID + half(v) * 0.86, BEYOND + FLOOR - (FLOOR - roof(v)) * 0.6 * (v < 28 ? 1 : 1 - 0.35 * (v - 28) / 72)]);
-  const handle = (v) => { const i = Math.min(99, Math.floor(v)), f = v - i; return [0, 1].map((k) => way[i][k] + (way[i + 1][k] - way[i][k]) * f); };
+  // It starts beside the middle and first moves only up: the first-view hint must not carry it away from under a finger.
+  const way = Array.from({ length: 101 }, (_, v) => [MID + Math.max(half(v), 24) * 0.86, BEYOND + FLOOR - (FLOOR - roof(v)) * 0.6 * (v < 28 ? 1 : 1 - 0.35 * (v - 28) / 72)]);
+  const handle = (value) => { // Clamped: the first frame of an ease can ask for a value just outside the range.
+    const v = clamp(value, 0, 100), i = Math.min(99, Math.floor(v)), f = v - i;
+    return [0, 1].map((k) => way[i][k] + (way[i + 1][k] - way[i][k]) * f); };
   return {
     draw,
     handle,
