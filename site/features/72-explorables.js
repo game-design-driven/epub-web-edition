@@ -9,13 +9,13 @@
 //   view: [x, y, width, height]                   drawing units shown in the canvas (a spec's own "view" wins)
 //   valueParts(value, spec) -> {num, unit, note} the value as text: a number (fixed decimals), its unit and an
 //                                                optional note. Each part sits in a fixed-width slot, so nothing moves.
-//   grip?: "across" | "free"                    arrows on the handle: sideways, or none (it follows a path); default up and down
+//   layout?: "map"                               a map: the picture as large as the screen allows, no text beside it
 //   animated?: true                              water and salt move slowly: env.time runs (FLOW_FPS frames a second at most)
 //   create(spec, env) -> {                       prepares fixed shapes once
 //     draw(ctx, value, env) -> summary string    draws one frame in drawing units. The summary is "headline\nsentence":
 //                                                the headline (up to 8 words) shows over the drawing and follows the value
 //                                                live; the sentence shows under the control when a move ends
-//     handle(value) -> [x, y]                    where the drag handle sits
+//     handle?(value) -> [x, y]                   where the drag handle sits; without it the slider is the only control
 //     drag(point, start) -> value               value for a pointer at point ({x, y} in drawing units)
 //     move?(value, env) -> summary string        moves overlay elements by transform and opacity only
 //     followsValue?: false                        the canvas does not change with the value (only move() does), so a
@@ -223,7 +223,6 @@ async function setUp(figure, box) {
   handle.setAttribute("aria-hidden", "true"); // The range input is the accessible control.
   const grip = el("span", "xp-grip");
   grip.innerHTML = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 -6.5 L-4 -2.5 M0 -6.5 L4 -2.5 M0 -6.5 V6.5 M0 6.5 L-4 2.5 M0 6.5 L4 2.5"/></svg>';
-  grip.dataset.way = kind.grip ?? "upright";
   handle.append(el("span", "xp-grip-ring"), grip);
   stage.append(canvas, handle);
 
@@ -274,7 +273,9 @@ async function setUp(figure, box) {
     li.append(el("span", `xp-swatch xp-swatch-${item.swatch}`), item.label);
     legend.append(li);
   }
-  box.classList.toggle("xp-tall", vh > 0.85 * vw);
+  box.classList.toggle("xp-map", kind.layout === "map");
+  box.classList.toggle("xp-tall", kind.layout !== "map" && vh > 0.85 * vw);
+  figure.style.setProperty("--xp-fit", (vw / vh).toFixed(4)); // Width of the picture for its height (72-explorables.css, maps).
   box.prepend(head, stage, ...(legend.childElementCount ? [legend] : []), controls, readout, live);
   box.hidden = false;
 
@@ -336,14 +337,27 @@ async function setUp(figure, box) {
       if (!followUp) followUp = requestAnimationFrame(() => { followUp = 0; if (!frame && !tween) drawCanvas(value); });
     }
   }
-  let followUp = 0;
+  handle.hidden = !scene.handle;
+  // A press on a map opens its printed image in the figure viewer.
+  if (kind.zoom) canvas.addEventListener("click", () => figure.querySelector(":scope > img").click());
+  let followUp = 0, gripWay = NaN;
+  const arrows = grip.querySelector("svg");
   function paint(v) {
     value = v;
     pending = v; // A later redraw (resize, theme, font load) must not bring back an older value.
     if (scene.followsValue !== false || Number.isNaN(canvasValue)) drawCanvas(v);
     if (scene.move) summary = scene.move(v, env);
+    if (!scene.handle) { showParts(v); return; }
     const [hx, hy] = scene.handle(v);
+    // The arrows point along the way that the handle goes from here: over a tenth of the range, so a small bend of the
+    // path does not turn them.
+    const [ax, ay] = scene.handle(clamp(v - span / 20, c.min, c.max)), [bx, by] = scene.handle(clamp(v + span / 20, c.min, c.max));
+    const way = Math.hypot(bx - ax, by - ay) < 0.5 ? 0 : Math.round((Math.atan2(by - ay, bx - ax) * 180) / Math.PI + 90);
+    if (way !== gripWay) { gripWay = way; arrows.style.transform = `rotate(${way}deg)`; }
     handle.style.transform = `translate(${((hx - vx) * scale).toFixed(1)}px, ${((hy - vy) * scale).toFixed(1)}px)`;
+    showParts(v);
+  }
+  function showParts(v) {
     const parts = kind.valueParts(snap(v), spec);
     if (numSlot.textContent !== parts.num) setText(numSlot, parts.num);
     if (unitSlot.textContent !== parts.unit) setText(unitSlot, parts.unit);
@@ -420,7 +434,7 @@ async function setUp(figure, box) {
   }
   function commit() {
     input.setAttribute("aria-valuetext", valueText(kind, Number(input.value), spec));
-    requestAnimationFrame(() => { if (!moving) { tell(true); live.textContent = summary.replace("\n", ": "); } });
+    requestAnimationFrame(() => { if (!moving) { tell(true); live.textContent = summary ? summary.replace("\n", ": ") : valueText(kind, Number(input.value), spec); } });
   }
 
   // touch-action: none on the handle stops scrolling; these also stop a long-press menu and a late scroll.
@@ -472,6 +486,10 @@ async function setUp(figure, box) {
     if (playing) { stop(); commit(); } else run();
   });
   showPlay();
+  // The notes close on Escape and on a press outside them.
+  const about = box.querySelector(".xp-about");
+  about.addEventListener("keydown", (e) => { if (e.key === "Escape" && about.open) { about.open = false; about.querySelector("summary").focus(); e.stopPropagation(); } });
+  document.addEventListener("pointerdown", (e) => { if (about.open && !about.contains(e.target)) about.open = false; });
   // A story that plays off screen has no reader.
   new IntersectionObserver((entries) => { if (!entries[0].isIntersecting && playing) { stop(); commit(); } }).observe(stage);
 

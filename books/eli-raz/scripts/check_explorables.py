@@ -96,6 +96,10 @@ def open_explainer(page: Page, fig_id: str):
     return fig, slider
 
 
+def has_handle(fig) -> bool:
+    return fig.locator(".xp-handle:not([hidden])").count() > 0
+
+
 def center_handle(page: Page, fig) -> None:
     """The site's fixed top bar covers the top of the viewport: keep the handle clear of it before a drag."""
     page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-handle").first.element_handle())
@@ -136,9 +140,24 @@ def too_wide(page: Page, where: str, when: str) -> None:
 
 
 def drag(page: Page, fig, steps: int, dy: float, pause: int = 0) -> bool:
-    """Drag the first handle down (dy > 0) or up; True if the value changed."""
+    """Drag the first handle down (dy > 0) or up; True if the value changed. A drawing without a handle: drag the slider."""
     slider = fig.locator("input[type=range]")
     before = slider.input_value()
+    if not has_handle(fig):
+        slider.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        box = slider.bounding_box()
+        at = slider.evaluate("el => (el.value - el.min) / (el.max - el.min)")
+        x, y = box["x"] + 14 + at * (box["width"] - 28), box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        for step in range(1, steps + 1):
+            page.mouse.move(x + dy * step, y)
+            if pause:
+                page.wait_for_timeout(pause)
+        page.mouse.up()
+        page.wait_for_timeout(300)
+        return slider.input_value() != before
     center_handle(page, fig)
     box = fig.locator(".xp-handle").first.bounding_box()
     if box is None:
@@ -209,9 +228,10 @@ with sync_playwright() as p:
                 page.wait_for_timeout(2700)
                 if slider.input_value() != held:
                     problems.append(f"{where}: play goes on after a second press")
-                if not 0 < len(fig.locator(".xp-headline").inner_text().split()) <= 10:
+                # An old map speaks for itself: it has no headline.
+                if fig.locator(".explorable[data-kind=old-map]").count() == 0 and not 0 < len(fig.locator(".xp-headline").inner_text().split()) <= 10:
                     problems.append(f"{where}: the headline has 0 or more than 10 words: {fig.locator('.xp-headline').inner_text()!r}")
-                if width > 600:
+                if width > 600 and has_handle(fig):
                     # Positions of the label, the unit and the explanation must not change in the middle of a drag.
                     # Positions inside the card (so a shift of the whole page is told apart), plus the card itself.
                     probe = """f => { const card = f.querySelector('.explorable').getBoundingClientRect();
@@ -249,7 +269,7 @@ with sync_playwright() as p:
                 if not (drag(page, fig, 10, 12) or drag(page, fig, 10, -12)):
                     problems.append(f"{where}: dragging in the drawing does not change the value")
                 hit = page.evaluate("el => el.getBoundingClientRect().width", fig.locator(".xp-handle").first.element_handle())
-                if hit < 44:
+                if has_handle(fig) and hit < 44:
                     problems.append(f"{where}: handle touch target is {hit:.0f} px, under 44")
                 marks = fig.locator(".xp-mark")
                 if marks.count():
@@ -328,7 +348,9 @@ with sync_playwright() as p:
     for fig_id in tested:
         where = f"{fig_id} touch"
         fig, slider = open_explainer(page, fig_id)
-        page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-stage").element_handle())
+        if not has_handle(fig):  # Only the native slider: the browser handles its touch.
+            continue
+        center_handle(page, fig)  # On a tall map the slider, stuck to the bottom of the screen, may cover the handle until then.
         page.wait_for_timeout(2800)  # The first-view hint moves the handle for about 2 s.
         box = fig.locator(".xp-handle").bounding_box()
         hx, hy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -347,7 +369,8 @@ with sync_playwright() as p:
         hx = box["x"] + box["width"] / 2
         sx = stage["x"] + 30 if hx > stage["x"] + stage["width"] / 2 else stage["x"] + stage["width"] - 30
         y0 = page.evaluate("scrollY")
-        finger(sx, stage["y"] + stage["height"] * 0.6, -8)
+        top, bottom = max(stage["y"], 70), min(stage["y"] + stage["height"], 700)  # The part of the drawing on the screen.
+        finger(sx, top + (bottom - top) * 0.6, -8)
         if page.evaluate("scrollY") - y0 < 40:
             problems.append(f"{where}: a vertical swipe on the drawing away from the handle does not scroll the page")
     context.close()

@@ -3,7 +3,7 @@
 # dependencies = ["playwright==1.64.1","pillow"]
 # ///
 """Contact sheets of the interactive explainers, to judge a drawing by eye: one image per figure and width.
-Usage: uv run scripts/explorable_sheet.py WEB_DIR OUT_DIR FIG[,FIG..] [widths=393,1280] [theme=light] [fractions=0,0.5,1]"""
+Usage: uv run scripts/explorable_sheet.py WEB_DIR OUT_DIR FIG[,FIG..] [widths=393,1280] [theme=light] [fractions=0,0.5,1] [height=1500]"""
 import functools, http.server, threading, sys, glob, io
 from pathlib import Path
 from PIL import Image
@@ -20,7 +20,7 @@ out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=exe)
     for w in widths:
-        c=b.new_context(viewport={"width":w,"height":1500},service_workers="block",reduced_motion="reduce",color_scheme=theme,device_scale_factor=2 if w<500 else 1)
+        c=b.new_context(viewport={"width":w,"height":int(opt.get("height","1500"))},service_workers="block",reduced_motion="reduce",color_scheme=theme,device_scale_factor=2 if w<500 else 1)
         g=c.new_page(); errs=[]; g.on("pageerror",lambda e:errs.append(str(e)))
         g.goto(f"http://127.0.0.1:{s.server_port}/#{figs[0]}")
         g.add_style_tag(content="header,.nav,.site-nav,.rail,.lang-fab,.back-chip,[class*=fab]{visibility:hidden!important}")

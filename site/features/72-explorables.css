@@ -45,7 +45,7 @@
   --xp-pad: clamp(1rem, 3vw, 1.5rem); font-family: var(--sans); padding: var(--xp-pad);
   border: 1px solid var(--rule); border-radius: 18px; background: var(--paper);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 40px -26px var(--xp-shadow);
-  contain: content; /* Changes inside the card do not lay out or paint the rest of the book. */
+  contain: layout style; /* Not paint: a map's slider sticks to the screen. Changes inside the card do not lay out or paint the rest of the book. */
 }
 @media (max-width: 40rem) { .book figure.has-explorable > :is(.explorable, .view-toggle) { margin-inline: 0.75rem; } }
 .xp-head { margin-bottom: 0.9rem; }
@@ -81,15 +81,13 @@
   position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; display: grid; place-items: center;
   cursor: grab; touch-action: none; will-change: transform;
 }
+.xp-handle[hidden] { display: none; }
 .xp-grip, .xp-grip-ring { grid-area: 1 / 1; width: 26px; height: 26px; border-radius: 50%; }
 .xp-grip {
   display: block; background: var(--paper); border: 1.5px solid var(--ink); box-shadow: 0 2px 6px var(--xp-shadow);
   transition: transform var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
 }
 .xp-grip svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.xp-grip[data-way="across"] svg { transform: rotate(90deg); }
-.xp-grip[data-way="free"] svg { visibility: hidden; }
-.xp-grip[data-way="free"] { background: radial-gradient(circle, var(--accent) 0 4px, var(--paper) 4.5px); }
 .xp-handle:hover .xp-grip, .dragging .xp-grip { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 2px 6px var(--xp-shadow); transform: scale(1.08); }
 .dragging .xp-handle { cursor: grabbing; }
 .xp-grip-ring { border: 2px solid var(--accent); opacity: 0; }
@@ -156,8 +154,37 @@
   .xp-tall > .xp-stage { grid-column: 2; grid-row: 1 / 3; align-self: start; margin-block: calc(-1 * var(--xp-pad)) 0; margin-inline: 0 calc(-1 * var(--xp-pad)); }
   .xp-tall .xp-headline { min-height: 3.75em; }
 }
-/* What is simplified, and the sources: one line until the reader opens it. */
-.xp-about { margin-top: 0.75rem; border-top: 1px solid var(--rule); font-size: 0.8125rem; line-height: 1.6; color: var(--muted); }
-.xp-about summary { padding-block: 0.75rem; min-height: 2.75rem; font-weight: 600; cursor: pointer; }
-.xp-about p { margin: 0 0 0.6rem; }
-.xp-about a { color: inherit; }
+/* What is simplified, and the sources: an "i" in the corner of the card, which opens a panel over the drawing. */
+.explorable { position: relative; }
+.xp-head { padding-inline-end: 2.75rem; }
+.xp-about > summary {
+  position: absolute; z-index: 3; top: 0.35rem; inset-inline-end: 0.35rem; width: 2.75rem; height: 2.75rem;
+  display: grid; place-items: center; border-radius: 50%; color: var(--muted); cursor: pointer; list-style: none;
+}
+.xp-about > summary::-webkit-details-marker { display: none; }
+.xp-about > summary::before {
+  content: "i"; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border: 1.5px solid currentColor; border-radius: 50%;
+  font: 700 0.875rem/1 Georgia, "Times New Roman", serif;
+}
+.xp-about[open] > summary::before { content: "×"; font: 700 1rem/1 var(--sans); }
+.xp-about > summary:hover, .xp-about[open] > summary { color: var(--accent); }
+.xp-about > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.xp-about-body {
+  position: absolute; z-index: 2; top: 2.9rem; inset-inline: 0.6rem; max-height: calc(100% - 3.6rem); overflow: auto; padding: 0.9rem 1rem;
+  border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); box-shadow: 0 16px 40px -12px var(--xp-shadow);
+  font-size: 0.8125rem; line-height: 1.6; color: var(--soft);
+}
+@media (min-width: 40rem) { .xp-about-body { inset-inline-start: auto; width: 26rem; } }
+.xp-about-body p { margin: 0 0 0.6rem; }
+.xp-about-body a { color: inherit; }
+
+/* Maps: the picture is as large as the screen allows; one line over it and the slider under it. A tall map may be higher
+   than the screen: then it is 34rem wide, and its slider stays in view. Phones run it from edge to edge. */
+.book figure.has-explorable:has(> .xp-map) { --wide: min(var(--page), max(84vh * var(--xp-fit, 1), 34rem)); width: var(--wide); max-width: none; margin-inline: calc(50% - var(--wide) / 2); }
+/* A tall map is higher than the screen: its slider stays in view at the bottom while any part of the map is read. */
+.xp-map .xp-controls { position: sticky; z-index: 1; bottom: 0; margin: 0 calc(-1 * var(--xp-pad)); padding: 0.6rem var(--xp-pad) 0.3rem; background: var(--paper); }
+.xp-map .xp-headline { min-height: 1.25em; font-size: clamp(1.1rem, 4.4vw, 1.4rem); }
+.xp-map .xp-readout { display: none; }
+@media (max-width: 40rem) {
+  .book figure.has-explorable > .xp-map { margin-inline: 0; border-inline: 0; border-radius: 0; }
+}

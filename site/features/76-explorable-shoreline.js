@@ -197,7 +197,7 @@ const faded = (ctx, alpha, draw) => { if (alpha <= 0) return; ctx.save(); ctx.gl
 
 const DS_H = 528;
 explorableKit.kinds["dead-sea"] = {
-  grip: "across",
+  layout: "map",
   view: [0, 0, W, DS_H + STRIP],
   valueParts(year, spec) {
     return { num: String(Math.round(year)), unit: "", note: metres(deadSeaLevel(Math.round(year), spec), 1) };
@@ -215,7 +215,7 @@ explorableKit.kinds["dead-sea"] = {
     const ponds = new Path2D();
     for (const ring of map.ponds) polyline(ponds, ring.map(([lon, lat]) => at(lon, lat)), true);
     const sinkholes = spec.data.sinkholes.points;
-    const lastCount = sinkholes[sinkholes.length - 1][0];
+    const [lastCount, lastTotal] = sinkholes[sinkholes.length - 1];
     const place = Object.fromEntries(spec.places.map((p) => [p.key, at(p.lon, p.lat)]));
     const first = lake.code(start);
     // The ponds were part of the lake until it fell below the sill of the Lynch Strait (spec.sill).
@@ -252,6 +252,11 @@ explorableKit.kinds["dead-sea"] = {
             const text = number(Math.round(n / 10) * 10);
             env.figures(ctx, text, x + env.textWidth(ctx, text.replace(/\d/g, "0"), look) / 2, y, look);
             env.label(ctx, year > lastCount ? t.count_end : t.count, x, y + 18, { size: 13, weight: 700 });
+            if (year > lastCount) { // No count was published after 2016: the last count plus the yearly rate of spec.estimate.
+              const guess = lastTotal + spec.estimate.per_year * (Math.round(year) - lastCount);
+              env.label(ctx, t.estimate.replace("{year}", String(Math.round(year))), x, y + 42, { size: 12.5, weight: 600 });
+              env.label(ctx, `≈${number(Math.round(guess / 100) * 100)}`, x, y + 63, { size: 19, weight: 800, color: "--accent" });
+            }
           });
           ctx.restore();
         }
@@ -283,10 +288,11 @@ function deadSeaLevel(year, spec) {
 }
 
 explorableKit.kinds.lisan = {
-  grip: "across",
+  layout: "map",
   view: [0, 0, W, 540 + STRIP],
   valueParts(value, spec) {
-    return { num: number(-value, 1), unit: spec.control.unit, note: metres(lisanLevel(value, spec)) };
+    if (value > -0.05) return { num: spec.texts.now, unit: "", note: metres(lisanLevel(value, spec)) };
+    return { num: number(Math.abs(value), 1), unit: spec.control.unit, note: metres(lisanLevel(value, spec)) };
   },
   create(spec, env) {
     const map = spec.data.map.points, t = spec.texts, H = map.screen[1];
@@ -294,7 +300,7 @@ explorableKit.kinds.lisan = {
     for (let v = spec.control.min; v <= spec.control.max + 1e-6; v += 0.1) curve.push([v, lisanLevel(v, spec)]);
     const [peakAt, peak] = curve.reduce((a, b) => (b[1] > a[1] ? b : a));
     const lake = makeMap(map, env, { box: [0, 0, ...map.screen], height: H, widest: peak, bed: ["--xp-bed", "--xp-bed-old"], reach: 22 });
-    const strip = makeStrip(spec, env, { top: H, curve, low: -400, high: peak, token: "--xp-deep", labelAt: 190 });
+    const strip = makeStrip(spec, env, { top: H, curve, low: -446, high: peak, token: "--xp-deep", labelAt: 190 });
     const p = map.points;
     return {
       draw(ctx, value) {
@@ -330,6 +336,7 @@ explorableKit.kinds.lisan = {
 // Bartov's level curve (digitized, fig-a34-05) at an age, smoothed: the running median over 0.9 thousand years, then a
 // soft mean. The jagged raw line would make the lake flicker; the high stand and the big falls stay.
 const lisanSeries = new WeakMap();
+const raw0 = (spec) => spec.data.level.points[0][0]; // The youngest age of the curve, in thousands of years.
 function lisanLevel(value, spec) {
   if (!lisanSeries.has(spec)) {
     const raw = spec.data.level.points, last = raw[raw.length - 1][0];
@@ -342,6 +349,8 @@ function lisanLevel(value, spec) {
     const total = weights.reduce((a, b) => a + b);
     lisanSeries.set(spec, ages.map((a, i) => [a, near(median, i, 7).reduce((sum, v, k) => sum + v * weights[k], 0) / total]));
   }
-  return interpolate(lisanSeries.get(spec), -value);
+  // The curve ends about 500 years ago; from there a straight line goes to the measured level of today (spec.today).
+  const until = -raw0(spec), curve = (v) => interpolate(lisanSeries.get(spec), -v);
+  return value <= until ? curve(value) : curve(until) + ((spec.today.level - curve(until)) * (value - until)) / -until;
 }
 })();

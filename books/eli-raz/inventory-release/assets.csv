@@ -24,12 +24,12 @@ OEBPS/images/p034-x147.jpeg,98080358a4b8d4a53d9dfe08d89373fba236aad264d6adeaf0fa
 OEBPS/images/p038-x159.jpeg,11795551317442c9be8affd9782981d9e547077f6cfc734f26c46993b62961c8,38,159,590x476,unmodified PDF image stream,pending
 OEBPS/images/p038-x161.jpeg,c9f2c82a516f33cf9e0ce1f4b8cde29acf5a0b1fb1d4f0964b93c42fc7d70564,38,161,589x441,unmodified PDF image stream,pending
 OEBPS/images/p039-x165-render.jpg,7acf027cc49bb2104d4d428f9d638fc556359594c670caaf19faa926c4ef9c10,39,165,482x228,page region rendered at 72 dpi: placed rotated or mirrored in print; original stream kept in work/originals,pending
-OEBPS/images/p040-x169.jpeg,f6758ebb83e0c400d511b326dbc05e12bd2a06a8505cee62904f279e311ccc5a,40,169,709x336,unmodified PDF image stream,pending
+OEBPS/images/p040-x169-replacement.jpg,704015f9b8f5879aee60d8e594b3a1b566dbb6fb258f35cb4674f4357427b452,40,169,1772x840,release replacement from replacements/p040-x169-sharp.jpg,pending
 OEBPS/images/p041-x173.jpeg,c618cce793c6e6c0c05ac437d55a1dd5e5b90d23ec956abbafe9b5f712f19703,41,173,660x325,unmodified PDF image stream,pending
-OEBPS/images/p042-x177.png,9f3e46b9096b1d3386fde1586e1fb977dc11e33771928dd232c631d032dafec4,42,177,670x409,unmodified PDF image stream,pending
+OEBPS/images/p042-x177-replacement.jpg,ac02af3a6b012b72a5cea9ad6f949cd62665dd158d9a9397ee5fd2725af89b83,42,177,1675x1022,release replacement from replacements/p042-x177-sharp.jpg,pending
 OEBPS/images/p043-x181-replacement.jpg,818fa24cd957e57223fb8ee4dae4ee8c4797811bc1f3d3f797f1bd447d9b3ec7,43,181,1600x1316,release replacement from replacements/p043-x181-nli.jpg,pending
 OEBPS/images/p044-x185-replacement.jpg,fc04d3fb43dbb8a4bb1ad0511ec46d667384621c1360b22d17dd0e37cd5ae56e,44,185,2000x1263,release replacement from replacements/p044-x185-british-library.jpg,pending
-OEBPS/images/p045-x189.png,970e4595419a7c09edba183f83a82f15fdc57fcd11530b49d113dd4d0f0ec863,45,189,711x692,unmodified PDF image stream,pending
+OEBPS/images/p045-x189-replacement.jpg,6ffe495f3e7022646ee153adf03ad8aca903df1e3cb42b0df3d63ccf4413d2de,45,189,1600x1557,release replacement from replacements/p045-x189-sharp.jpg,pending
 OEBPS/images/p047-x195-replacement.jpg,42be58a94ac6438d978b50891069fc208bba49b03fc5c259595ef34d1bc87b5f,47,195,1600x988,release replacement from replacements/p047-x195-internet-archive.jpg,pending
 OEBPS/images/p049-x201.jpeg,71fe0466b3ef5417c1ec8e09f91126dd02ec1f2e8e7cb559ef231afa330eadd3,49,201,613x961,unmodified PDF image stream,pending
 OEBPS/images/p051-x207.jpeg,15950451b565121fea3048f69329cdbe2b658e8cf7bb898309990f02dbad2087,51,207,1009x1097,unmodified PDF image stream,pending
@@ -202,7 +202,7 @@ OEBPS/images/p281-x1101.jpeg,7e7d8a9bca21d5df525f4ff5fa95a177daf5e1028434957c0fb
 OEBPS/images/p282-x1105.jpeg,d4d5f947b4bf73d67185997a586b3a9abe54a550c628523e9963652995a57647,282,1105,709x153,unmodified PDF image stream,pending
 OEBPS/images/p285-x1115-masked.png,a5a0bc2848c2cb0e35b6e3fc9a38183876adfe63337b4b136381a22195af805a,285,1115,709x220,PDF image stream with its soft mask applied (lossless PNG),pending
 OEBPS/images/p291-x1130.jpeg,2a809b122a2b589eacac715d4a6e4d9495810d1a49fcb44578b821ad256da196,291,1130,1009x477,unmodified PDF image stream,pending
-OEBPS/images/p292-x1134.jpeg,c8a836002fb965bfdb0617e11886230f73d946e822077d4821eb416aa07ecc90,292,1134,709x629,unmodified PDF image stream,pending
+OEBPS/images/p292-x1134-replacement.jpg,7a3c1260cd6d61f2a8ff921897308a6d0f0473accf6aa8a32ce2988d89922b99,292,1134,1720x2000,release replacement from replacements/p292-x1134-redrawn.jpg,pending
 OEBPS/images/p293-x1138.jpeg,f06b49058ec1c48bbb4999db559f4fd67f17a4a83a3659dd3f96471c1bdd15dc,293,1138,368x494,unmodified PDF image stream,pending
 OEBPS/images/p293-x1140.jpeg,403f2bd09d0bd5cc52b4dbe026b327b20138a32fa8205edb4179bd4688ab0dc3,293,1140,341x492,unmodified PDF image stream,pending
 OEBPS/images/p294-x1144.jpeg,0eebc402d56a93b7c2097986e029e3c03db2c7ca849aa5aec64295372862d78b,294,1144,709x663,unmodified PDF image stream,pending

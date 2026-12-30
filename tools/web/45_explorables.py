@@ -46,9 +46,11 @@ def explorable_box(spec: dict, href: str) -> ET.Element:
     """Hidden until explorables.js fills it, so a page without JavaScript shows only the printed figure."""
     box = ET.Element("div", {"class": "explorable", "data-explorable": href, "data-kind": spec["kind"], "hidden": "hidden"})
     about = ET.SubElement(box, "details", {"class": "xp-about"})
-    ET.SubElement(about, "summary").text = "מה מדויק כאן, מה להמחשה, ומה המקורות"
-    ET.SubElement(about, "p", {"class": "xp-schematic"}).text = spec["schematic"]
-    sources = ET.SubElement(about, "p", {"class": "xp-sources"})
+    summary = ET.SubElement(about, "summary", {"title": "על ההדגמה והמקורות"})
+    ET.SubElement(summary, "span", {"class": "visually-hidden"}).text = "על ההדגמה והמקורות"
+    body = ET.SubElement(about, "div", {"class": "xp-about-body"})
+    ET.SubElement(body, "p", {"class": "xp-schematic"}).text = spec["schematic"]
+    sources = ET.SubElement(body, "p", {"class": "xp-sources"})
     sources.text = "מקורות: "
     for i, source in enumerate(spec["sources"]):
         if i:

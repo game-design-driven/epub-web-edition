@@ -1,6 +1,7 @@
-/* An old map laid over today's (79-explorable-old-map.js): the paper and ink of the scan and the tint of its sea, and the line around the drawn sea on
-   today's ground (trace). In the dark theme the sheet stays paper, only dimmer: a scan is not a negative.
-   The ground of today uses the tokens of 76-explorable-shoreline.css. */
-:root { --xp-sheet: #f4ead3; --xp-ink: #2a2018; --xp-old-sea: rgb(63 134 140 / 0.42); --xp-trace: #2a2018; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --xp-sheet: #cfc0a0; --xp-ink: #1d150e; --xp-old-sea: rgb(40 112 120 / 0.5); --xp-trace: #f0e4cc; } }
-:root[data-theme="dark"] { --xp-sheet: #cfc0a0; --xp-ink: #1d150e; --xp-old-sea: rgb(40 112 120 / 0.5); --xp-trace: #f0e4cc; }
+/* An old map and today's (79-explorable-old-map.js): the sheet stays paper, only dimmer in the dark theme. The ground of
+   today uses the tokens of 76-explorable-shoreline.css. The slider needs no words: its two ends have their names. */
+:root { --xp-sheet: #f7f0df; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --xp-sheet: #cfc3a8; } }
+:root[data-theme="dark"] { --xp-sheet: #cfc3a8; }
+.explorable[data-kind="old-map"] :is(.xp-headline, .xp-control-head) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.explorable[data-kind="old-map"] .xp-canvas { cursor: zoom-in; }
