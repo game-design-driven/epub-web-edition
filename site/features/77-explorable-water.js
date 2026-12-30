@@ -211,6 +211,20 @@ function create(spec, env) {
     const low = (yOf(depthAt(v)) + FLOOR) / 2;
     say(L.heavy, 214, low, calm, { ...big, color: "--xw-on-deep" });
     say(L.airless, 214, low + 21, calm, { size: 14, color: "--xw-on-deep" });
+    // The overturn: which water goes down, which comes up.
+    const flip = ramp(v, 73, 76) * (1 - ramp(v, 82, 86)); // While both waters fill the places of the arrows.
+    if (flip > 0.01) {
+      ctx.globalAlpha = flip;
+      ctx.fillStyle = env.color("--xw-on-deep");
+      for (const [ax, ay, way] of [[116, 262, 1], [303, 292, 1], [213, 262, -1]]) {
+        ctx.save(); ctx.translate(ax, ay); ctx.scale(1, way);
+        ctx.fill(shape([[0, 32], [-17, 8], [-7, 8], [-7, -30], [7, -30], [7, 8], [17, 8]]));
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      say(L.down, 117, 315, flip, { size: 15, weight: 800, color: "--xw-on-deep" });
+      say(L.up, 213, 316, flip, { size: 15, weight: 800, color: "--xw-on-deep" });
+    }
     say(L.winter, 226, 50, ramp(v, TURN, TURN + 5), { size: 22, weight: 800 });
     const done = ramp(v, 94, 99);
     say(L.mixed, 214, 230, done, { ...big, color: "--xw-on-deep", halo: "--xw-mixed" });

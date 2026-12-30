@@ -314,9 +314,9 @@ function create(spec) {
     const faded = (alpha, paint) => { if (alpha <= 0.01) return; ctx.globalAlpha = alpha; paint(); ctx.globalAlpha = 1; };
     faded(1 - ramp(depth, 421, 424), () => env.label(ctx, L.brine, 150, 330, { ...plain, color: "--xp-sink-on-dark" }));
     // Fresh water: west of the salt first; under the salt once the first hole has taken that place.
-    faded(1 - ramp(depth, 404, 406), () => env.label(ctx, L.fresh, 48, 127, { ...plain, color: "--xp-sink-fresh-ink", halo: "--xp-sink-fresh" }));
-    faded(ramp(depth, 421, 424), () => env.label(ctx, L.fresh, 66, 252, { ...plain, color: "--xp-sink-fresh-ink", halo: "--xp-sink-fresh" }));
-    if (hidden) faded(ramp(hidden.size.g, 0.55, 0.7) * (1 - ramp(hidden.p, 0, 0.2)), () =>
+    faded(1 - ramp(depth, 411, 412.5), () => env.label(ctx, L.fresh, 48, 127 + 6 * ramp(depth, 399, 405), { ...plain, color: "--xp-sink-fresh-ink", halo: "--xp-sink-fresh" }));
+    faded(ramp(depth, 416, 418), () => env.label(ctx, L.fresh, 56, 240, { ...plain, color: "--xp-sink-fresh-ink", halo: "--xp-sink-fresh" }));
+    if (hidden) faded(ramp(hidden.size.g, 0.48, 0.58) * (1 - ramp(hidden.p, 0, 0.2)), () =>
       env.label(ctx, L.hole, hidden.hole.x, (hidden.size.roof + hidden.size.floor) / 2 + 6, { ...plain, size: 15, color: "--xp-sink-on-dark" }));
     if (open) faded(ramp(open.p, 0.6, 1), () => env.label(ctx, L.sinkhole, open.hole.x + 6, ground(open.hole.x) - 18, { weight: 800, size: 16, halo: null }));
     env.figures(ctx, `${MINUS}${number(Math.round(depth))}`, LAKE_HANDLE_X + 20, yL - 22, { size: 14 });

@@ -224,6 +224,7 @@ function create(spec, env) {
     const title = { align: "right", size: 15, weight: 800, halo: null };
     env.label(ctx, L.plain, W - 12, 22, title);
     env.label(ctx, L.protected, W - 12, BEYOND + 22, title);
+    env.label(ctx, L.sheets, 10, BEYOND + BOTTOM + 19, { ...title, align: "left", size: 14 });
     const named = ramp(v, 10, 14), look = { size: 14, weight: 700, halo: null, color: "--xp-road-on-dark" };
     if (named > 0) {
       ctx.globalAlpha = named;

@@ -88,6 +88,71 @@ function create(spec) {
       ctx.beginPath(); ctx.rect(X - TOPW, ground - 1, TOPW * 2, capTop - ground + 2); ctx.fill();
     }
 
+    // Beds bury the salt after the old lake; the push bends and cracks them (150,000-70,000). Then the salt breaks
+    // through: the cover splits over the crest, its halves tip outwards, and they wear away (70,000-40,000).
+    const cover = years > 150000 ? 0 : ramp(-years, -150000, -132000);
+    const split = ramp(-years, -70000, -56000), worn = ramp(-years, -60000, -43000);
+    if (cover > 0.01 && worn < 0.99) {
+      const rest = Y(-252) - 60; // The cap top at 70,000 years ago: from there on the cover no longer rides up.
+      const crest = Math.max(capTop, rest) - 8 - 20 * cover;
+      for (const s of [-1, 1]) {
+        const foot = X + s * 168;
+        const line = (drop) => { // A bed of the cover, from its foot to the torn edge over the crest.
+          const p = new Path2D();
+          p.moveTo(foot, ground + 2);
+          p.bezierCurveTo(X + s * 116, ground + drop, X + s * 104, crest + drop, X + s * 56, crest + drop);
+          p.lineTo(X, crest + drop - 3);
+          return p;
+        };
+        // Loose ground under the cover: it fills the bend, and stays as a slope against the salt when the cover tips.
+        const lean = ground - (ground - crest - 24) * (1 - 0.45 * split) * (1 - worn);
+        ctx.globalAlpha = Math.min(1, cover * 1.6);
+        ctx.fillStyle = env.color("--xp-bed-2");
+        const slope = new Path2D();
+        slope.moveTo(foot, ground + 2);
+        slope.bezierCurveTo(X + s * 124, ground + 1, X + s * (104 - 6 * split), lean + 4, X + s * 58, lean);
+        slope.lineTo(X, lean); slope.lineTo(X, ground + 2); slope.closePath();
+        ctx.fill(slope);
+        ctx.globalAlpha = 1;
+        const half = line(0);
+        half.lineTo(X + s * 5, crest + 9); half.lineTo(X - s * 3, crest + 18); half.lineTo(X + s * 2, crest + 30);
+        half.lineTo(X + s * 58, crest + 31); half.bezierCurveTo(X + s * 92, crest + 34, X + s * 106, ground + 2, foot, ground + 2); half.closePath();
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, cover * 1.6) * (1 - ramp(worn, 0.4, 0.85));
+        ctx.translate(foot, ground + 2); ctx.rotate(s * 0.17 * split); ctx.scale(1 - 0.12 * split - 0.2 * worn, 1 - 0.6 * worn); ctx.translate(-foot, -ground - 2);
+        ctx.fillStyle = env.color("--xp-bed-0");
+        ctx.fill(half);
+        ctx.save();
+        ctx.clip(half);
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = env.color("--xp-bed-1"); ctx.stroke(line(12));
+        ctx.strokeStyle = env.color("--xp-bed-3"); ctx.stroke(line(24));
+        ctx.restore();
+        ctx.strokeStyle = env.color("--xp-cap-deep"); ctx.lineWidth = 1.6;
+        ctx.stroke(half);
+        // Cracks that open before the break.
+        const crack = ramp(-years, -105000, -72000);
+        if (crack > 0.01) {
+          ctx.globalAlpha *= crack; ctx.lineWidth = 2.4;
+          for (const dx of [0, 30, 62]) ctx.stroke(shape([[X + s * dx, crest - 1], [X + s * (dx + 4), crest + 10], [X + s * (dx - 2), crest + 10 + 16 * crack]], false));
+        }
+        ctx.restore();
+      }
+      const named = ramp(-years, -134000, -126000) * (1 - split);
+      if (named > 0.01) { ctx.globalAlpha = named; env.label(ctx, L.cover, X, crest - 14, { size: 15, weight: 700 }); ctx.globalAlpha = 1; }
+    }
+    // Pieces of the broken cover roll down the flanks.
+    if (split > 0.05 && worn < 0.99) {
+      ctx.fillStyle = env.color("--xp-bed-3");
+      ctx.globalAlpha = 1 - ramp(worn, 0.5, 0.95);
+      for (let k = 0; k < 12; k++) {
+        const s = k % 2 ? 1 : -1, go = Math.min(1, split * (0.7 + (k % 4) * 0.12)), r = 3 + (k % 3) * 1.6;
+        const x = X + s * (40 + 92 * go + (k * 7) % 26), y = capTop - 26 * Math.sin(go * Math.PI) + (ground - 3 - capTop) * go ** 2;
+        ctx.beginPath(); ctx.rect(x - r, y - r, r * 2, r * 1.7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     // The salt: one body from the deep layer to the top, with upright bands, and grains that ride up in it.
     const salt = body(top);
     ctx.fillStyle = env.gradient("salt", X - 90, 0, X + 90, 0, [[0, "--xp-salt-shade"], [0.45, "--xp-salt"], [1, "--xp-salt-shade"]]);
@@ -121,20 +186,6 @@ function create(spec) {
       ctx.save(); ctx.translate(X + side * 25, y);
       ctx.fill(shape([[0, -18], [-11, -3], [-4.5, -3], [-4.5, 16], [4.5, 16], [4.5, -3], [11, -3]]));
       ctx.restore();
-    }
-
-    // Beds that cover the cap rock after the old lake, are pushed up, and wear away once the salt breaks through.
-    const cover = years > 150000 ? 0 : years > 70000 ? ramp(-years, -150000, -128000) : 1 - ramp(-years, -68000, -44000);
-    if (cover > 0.01) {
-      const crest = capTop - 5 - 13 * cover;
-      ctx.globalAlpha = Math.min(1, cover * 1.6);
-      ctx.fillStyle = env.color("--xp-bed-0");
-      const p = new Path2D();
-      p.moveTo(X - 150, ground + 2); p.bezierCurveTo(X - 95, ground, X - 85, crest, X - 40, crest); p.lineTo(X + 40, crest);
-      p.bezierCurveTo(X + 85, crest, X + 95, ground, X + 150, ground + 2);
-      p.closePath();
-      ctx.fill(p);
-      ctx.globalAlpha = 1;
     }
 
     // The cap rock: the grains left on the flat top.
@@ -200,7 +251,7 @@ function create(spec) {
       env.label(ctx, L.sodom, X, capTop - 12, { size: 17, weight: 800 });
       ctx.globalAlpha = 1;
     }
-    env.label(ctx, L.salt, 64, DEEP + 36, { halo: null, color: "--xp-salt-ink", size: 17, weight: 800 });
+    env.label(ctx, L.salt, X, top + 27, { halo: null, color: "--xp-salt-ink", size: 17, weight: 800 });
     if (capH > 26) env.label(ctx, L.cap, X, (top + capTop) / 2 + 6, { halo: null, color: "--xp-cap-ink", size: 14, weight: 700 });
 
     if (years < 200) return spec.stages[LAST].text_today;
@@ -209,7 +260,7 @@ function create(spec) {
   return {
     draw,
     // The handle sits in the salt; dragging up moves time on.
-    handle: (pos) => [X, Y(along(data.salt_top, yearsAt(pos))) + 40],
+    handle: (pos) => [X, Y(along(data.salt_top, yearsAt(pos))) + 58],
     drag: (point, start) => start.value + (start.point.y - point.y) / 40,
   };
 }

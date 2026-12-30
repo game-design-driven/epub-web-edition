@@ -143,7 +143,7 @@ function create(spec) {
     // Each trough gets its name on the west block, once it is open.
     for (const { x0, km: from, water: [w0, w1], name } of basins) {
       const mid = (Math.max(w0, -60) + w1) / 2;
-      const alpha = ramp(km, 45, 70);
+      const alpha = ramp(km, 26, 40);
       if (!alpha) continue;
       ctx.globalAlpha = alpha;
       env.label(ctx, name, x0 - 9, Y(from + (mid - from) * open) + 5, { ...plain, align: "right", size: 15, weight: 700 });
