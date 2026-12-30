@@ -143,16 +143,18 @@ function create(spec, env) {
     ctx.drawImage(whole, 0, 0, whole.width / env.pixel, whole.height / env.pixel);
     hole(ctx, v);
     const p = clamp((v - FALL[0]) / (FALL[1] - FALL[0]), 0, 1);
-    const crack = ramp(v, 15, 27);
+    const crack = ramp(v, 17, 24);
     if (crack > 0 && p < 1) { // The base breaks from below; the surface still looks whole.
       ctx.strokeStyle = env.color("--xp-road-crack");
       ctx.lineWidth = 1.8;
+      ctx.globalAlpha = crack;
       ctx.beginPath();
       for (const [x, lean] of [[MID - GONE, 4], [MID - 14, -3], [MID + 18, 4], [MID + GONE, -4]]) {
-        const tip = BOTTOM - (BOTTOM - ASPHALT) * crack;
+        const tip = ASPHALT + 1;
         ctx.moveTo(x, Math.max(BOTTOM + 3, Math.min(BOTTOM + 14, roof(v) + 1))); ctx.lineTo(x - lean, BOTTOM); ctx.lineTo(x + lean, (BOTTOM + tip) / 2 + 2); ctx.lineTo(x - lean * 0.3, (BOTTOM + tip) / 2 - 3); ctx.lineTo(x + lean * 0.5, tip);
       }
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     if (p > 0) {
       const later = MORE_FALLS.map(([a, b]) => clamp((v - a) / (b - a), 0, 1));

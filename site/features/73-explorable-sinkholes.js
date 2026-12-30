@@ -219,15 +219,15 @@ function create(spec) {
       ctx.restore();
     });
     // Loose ground heaps up around the feet of the blocks.
-    const heap = ramp(p, 0.45, 1), foot = size.floor - 2, wide = size.half * 0.86;
+    const heap = ramp(p, 0.45, 1), foot = size.floor - 2, wide = size.half * 0.74;
     if (heap > 0) {
       ctx.fillStyle = env.color("--xp-sink-land-deep");
       ctx.beginPath();
-      ctx.moveTo(x - wide, foot - 6);
+      ctx.moveTo(x - wide, foot - 9);
       ctx.quadraticCurveTo(x - wide * 0.5, foot - 46 * heap - 4, x - 2, foot - 24 * heap - 2);
       ctx.quadraticCurveTo(x + wide * 0.5, foot - 44 * heap, x + wide, foot - 2);
       ctx.quadraticCurveTo(x + wide * 0.4, foot + 3, x, foot + 1);
-      ctx.quadraticCurveTo(x - wide * 0.6, foot + 1, x - wide, foot - 6);
+      ctx.quadraticCurveTo(x - wide * 0.6, foot + 1, x - wide, foot - 9);
       ctx.fill();
     }
     ctx.strokeStyle = env.color("--xp-sink-edge"); // The broken edges.
