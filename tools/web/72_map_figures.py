@@ -61,6 +61,8 @@ def map_box(spec: dict) -> ET.Element:
     attrs = {"class": "map-figure", "data-map": f"data/maps/{spec['figure']}.json", "data-kind": spec["kind"], "hidden": "hidden"}
     if spec["kind"] == "image-map":
         attrs["data-tab"] = spec["tab"]
+        if "print_tab" in spec:  # The image of this edition is not the printed one, for example a redrawn sketch.
+            attrs["data-print-tab"] = spec["print_tab"]
     return ET.Element("div", attrs)
 
 
@@ -79,12 +81,14 @@ def load_image_map(site: Site, spec: dict, where: str) -> dict:
     for key in ("title", "tab", "alt"):
         if not spec[key].strip():
             raise BookError(f"{where}: {key} is empty")
-    check_bounds(spec["bounds"], where)
+    if "bounds" in spec:  # A sketch without a map scale has none.
+        check_bounds(spec["bounds"], where)
     url = f"media/maps/{image.name}"
     COPIES.append((image, url))
     return {
         "kind": "image-map", "figure": spec["figure"], "title": spec["title"], "tab": spec["tab"], "image": url,
         "width": spec["width"], "height": spec["height"], "alt": spec["alt"],
+        **({"print_tab": spec["print_tab"]} if "print_tab" in spec else {}),
         "credit": credit_html(spec["attribution"], spec.get("attribution_links", {}), where),
     }
 
