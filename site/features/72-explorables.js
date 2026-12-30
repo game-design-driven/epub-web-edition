@@ -309,13 +309,15 @@ async function setUp(figure, box) {
   let value = c.start, summary = "", scale = 1, moving = false, touched = false; // touched: the reader moved it.
   let frame = 0, tween = 0, pending = c.start; // pending: the newest value asked for; redraws use it, not `value`.
 
+  // Changes the text node in place: a new node makes the browser match the book's :has() rules again on every frame.
+  const setText = (e, text) => { if (e.firstChild) e.firstChild.data = text; else e.textContent = text; };
   // The summary's two parts. The headline follows the value; the sentence waits for the end of a move, so a drag does
   // not reflow the page on every frame. While the story plays, the sentence changes with the headline.
   function tell(final) {
     const [title, text = ""] = summary.split("\n");
     const turned = headline.textContent !== title;
-    if (turned) headline.textContent = title;
-    if ((final || (playing && turned)) && readout.textContent !== text) readout.textContent = text;
+    if (turned) setText(headline, title);
+    if ((final || (playing && turned)) && readout.textContent !== text) setText(readout, text);
   }
 
   let canvasValue = NaN; // The value the canvas shows; NaN after a resize or theme change.
@@ -341,10 +343,10 @@ async function setUp(figure, box) {
     const [hx, hy] = scene.handle(v);
     handle.style.transform = `translate(${((hx - vx) * scale).toFixed(1)}px, ${((hy - vy) * scale).toFixed(1)}px)`;
     const parts = kind.valueParts(snap(v), spec);
-    if (numSlot.textContent !== parts.num) numSlot.textContent = parts.num;
-    if (unitSlot.textContent !== parts.unit) unitSlot.textContent = parts.unit;
+    if (numSlot.textContent !== parts.num) setText(numSlot, parts.num);
+    if (unitSlot.textContent !== parts.unit) setText(unitSlot, parts.unit);
     const note = parts.note ? `(${parts.note})` : "";
-    if (noteSlot.textContent !== note) noteSlot.textContent = note;
+    if (noteSlot.textContent !== note) setText(noteSlot, note);
     fill.style.transform = `scaleX(${((v - c.min) / span).toFixed(4)})`;
     tell(!moving);
   }
@@ -406,7 +408,7 @@ async function setUp(figure, box) {
     moving = true;
     const from = value, start = performance.now();
     const step = (now) => {
-      const t = Math.min(1, (now - start) / duration);
+      const t = clamp((now - start) / duration, 0, 1); // A frame's time can lie before `start`.
       if (t === 1) moving = false;
       paint(from + (target - from) * easeOut(t));
       tween = t < 1 ? requestAnimationFrame(step) : 0;
