@@ -320,10 +320,9 @@ function create(spec, env) {
 
   function draw(ctx, inflow) {
     const view = [0, 0, W, H];
-    ctx.drawImage(env.layer("ground2", view, ground), ...view);
+    ctx.drawImage(env.layer("ground2", view, (c) => { ground(c); pipe(c); }), ...view);
     const { brine, sea } = change(inflow);
     const yBrine = yOf(today + brine), ySea = yOf(today + sea), yToday = yOf(today);
-    ctx.drawImage(env.layer("pipe", view, pipe), ...view);
     // The falling water: as thick as the inflow.
     const thick = 32 * (inflow / max);
     if (thick > 0.2) {
