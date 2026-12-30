@@ -1,14 +1,30 @@
-/* The Dead Sea's water explainers (77-explorable-water.js): context lines, legend swatches, a sideways grip. */
-.xp-context { margin: 0.45rem 0 0; font-size: 0.88rem; line-height: 1.6; color: var(--ink); }
-.xp-swatch-measured { height: 2px; border-radius: 0; box-shadow: none; background: var(--ink); }
-.xp-swatch-rb { height: 2px; border-radius: 0; box-shadow: none; background: var(--xp-fresh-ink); }
-.xp-swatch-sw { height: 2px; border-radius: 0; box-shadow: none; background: repeating-linear-gradient(90deg, var(--xp-fresh-ink) 0 5px, transparent 5px 9px); }
-.xp-swatch-band { background: color-mix(in srgb, var(--xp-lake) 22%, var(--paper)); }
-.xp-swatch-density { background: linear-gradient(90deg, var(--xp-fresh), var(--xp-lake-deep)); }
-.xp-swatch-profile { height: 2px; border-radius: 0; box-shadow: none; background: var(--series); }
-.xp-swatch-dots { background: radial-gradient(circle, var(--muted) 1.6px, transparent 2px) 0 0 / 6px 6px; box-shadow: none; }
-/* The layers handle moves sideways, along the density axis. */
-.explorable[data-kind="layers"] .xp-grip svg { transform: rotate(90deg); }
+/* The Dead Sea's water explainers (77-explorable-water.js). Plain colours: a canvas reads them. */
+:root {
+  --xw-sky: #f7ecd9; --xw-sky-low: #f3dcc0; --xw-hills: #dcae93;
+  --xw-ground: #cfa468; --xw-ground-deep: #a87a45; --xw-ground-line: #b98c54; --xw-on-ground: #1d1408;
+  --xw-light: #9edbd8; --xw-salted: #3f9296; --xw-deep: #0b2830; --xw-mixed: #1f6870; --xw-maybe: #7cc3c4; --xw-strip: #b9d2c4;
+  --xw-on-light: #06292d; --xw-on-deep: #f5fbfa; --xw-foam: #ffffff; --xw-salt: #fffdf8;
+  --xw-flood: #3c9fae; --xw-flood-ink: #14565f; --xw-algae: #2f7d2c; --xw-archaea: #8b3f86;
+  --xw-pipe: #8d8478; --xw-pipe-dark: #4f483f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --xw-sky: #171a20; --xw-sky-low: #2a2523; --xw-hills: #4a3531;
+    --xw-ground: #7a5c36; --xw-ground-deep: #4a3720; --xw-ground-line: #916f44; --xw-on-ground: #fbf3e4;
+    --xw-light: #7cc4c2; --xw-salted: #2f7d82; --xw-deep: #04141a; --xw-mixed: #1c5d65; --xw-maybe: #3f8d90; --xw-strip: #325759;
+    --xw-on-light: #04211f; --xw-on-deep: #f0f8f7; --xw-foam: #e6f4f3; --xw-salt: #e9e2d5;
+    --xw-flood: #58b4c1; --xw-flood-ink: #8fd6de; --xw-algae: #1f6420; --xw-archaea: #7c2f78;
+    --xw-pipe: #9a9186; --xw-pipe-dark: #5a5249;
+  }
+}
+:root[data-theme="dark"] {
+  --xw-sky: #171a20; --xw-sky-low: #2a2523; --xw-hills: #4a3531;
+  --xw-ground: #7a5c36; --xw-ground-deep: #4a3720; --xw-ground-line: #916f44; --xw-on-ground: #fbf3e4;
+  --xw-light: #7cc4c2; --xw-salted: #2f7d82; --xw-deep: #04141a; --xw-mixed: #1c5d65; --xw-maybe: #3f8d90; --xw-strip: #325759;
+  --xw-on-light: #04211f; --xw-on-deep: #f0f8f7; --xw-foam: #e6f4f3; --xw-salt: #e9e2d5;
+  --xw-flood: #58b4c1; --xw-flood-ink: #8fd6de; --xw-algae: #1f6420; --xw-archaea: #7c2f78;
+  --xw-pipe: #9a9186; --xw-pipe-dark: #5a5249;
+}
 /* A photo figure spans the page (02-book.css), wider than the column that clips the card. With an explainer it
    takes the column width of the other explainer figures (72-explorables.css), and so does its printed photo. */
 .book figure.photo.has-explorable { width: auto; margin-inline: auto; }
