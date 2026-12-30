@@ -42,20 +42,20 @@
 .book figure.has-explorable { max-width: 48rem; margin-inline: auto; }
 .book figure.has-explorable > img { margin-inline: auto; }
 .explorable {
-  font-family: var(--sans); padding: clamp(0.9rem, 3vw, 1.4rem);
+  --xp-pad: clamp(1rem, 3vw, 1.5rem); font-family: var(--sans); padding: var(--xp-pad);
   border: 1px solid var(--rule); border-radius: 18px; background: var(--paper);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 40px -26px var(--xp-shadow);
   contain: content; /* Changes inside the card do not lay out or paint the rest of the book. */
 }
 @media (max-width: 40rem) { .book figure.has-explorable > :is(.explorable, .view-toggle) { margin-inline: 0.75rem; } }
-.xp-head { margin-bottom: 0.8rem; }
-.xp-title { margin: 0; font-weight: 700; font-size: 1.05rem; line-height: 1.35; }
-.xp-instruction { margin: 0.25rem 0 0; color: var(--soft); font-size: 0.85rem; line-height: 1.5; }
+.xp-head { margin-bottom: 0.9rem; }
+.xp-title { margin: 0; font-weight: 600; font-size: 0.8125rem; line-height: 1.4; color: var(--accent); }
+/* The live headline: two lines are reserved on a phone, so the drawing never moves while the story runs. */
+.xp-headline { margin: 0.15rem 0 0; font-weight: 800; font-size: clamp(1.25rem, 5.2vw, 1.6rem); line-height: 1.25; min-height: 2.5em; text-wrap: balance; color: var(--ink); }
+@media (min-width: 40rem) { .xp-headline { min-height: 1.25em; } }
 .xp-stage {
-  position: relative; -webkit-touch-callout: none; border-radius: 12px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+  position: relative; margin-inline: calc(-1 * var(--xp-pad)); -webkit-touch-callout: none; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none;
 }
-.explorable[data-kind="transform"] .xp-stage { max-width: 22rem; margin-inline: auto; }
 .xp-canvas { display: block; width: 100%; height: 100%; }
 .xp-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.6rem 0 0; padding: 0; list-style: none; font-size: 0.78rem; color: var(--soft); }
 .xp-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -86,15 +86,15 @@
   display: block; background: var(--paper); border: 1.5px solid var(--ink); box-shadow: 0 2px 6px var(--xp-shadow);
   transition: transform var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
 }
-.xp-grip svg { width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.xp-grip svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .xp-handle:hover .xp-grip, .dragging .xp-grip { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 2px 6px var(--xp-shadow); transform: scale(1.08); }
 .dragging .xp-handle { cursor: grabbing; }
 .xp-grip-ring { border: 2px solid var(--accent); opacity: 0; }
 .hinting .xp-grip-ring { animation: xp-ring 1.1s ease-out 2; }
 @keyframes xp-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.3); } }
 
-/* Control: label and value, a styled range with marks, and a reset button. */
-.xp-controls { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 0.2rem 0.9rem; margin-top: 1rem; }
+/* Control: label and value, a play button and a styled range with marks. */
+.xp-controls { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 0.2rem 0.9rem; margin-top: 0.9rem; }
 .xp-control-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 0.75rem; }
 .xp-label-text { font-weight: 700; font-size: 0.85rem; }
 /* The value line never moves: each part has a fixed-width slot (set from the longest value), the digits are
@@ -133,13 +133,26 @@
 .xp-mark[data-edge="end"] { transform: translateX(-100%); padding-right: 0; }
 .xp-mark[data-edge="end"]::before { left: auto; right: 0; }
 .xp-mark:hover { color: var(--accent); }
-.xp-reset {
-  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; padding: 0 1rem;
-  border: 1px solid var(--rule); border-radius: 999px; color: var(--ink); font-size: 0.85rem; font-weight: 600;
+.xp-play {
+  display: grid; place-items: center; width: 3rem; height: 3rem; margin-top: -0.125rem; border-radius: 50%;
+  background: var(--accent); color: var(--paper); transition: transform var(--dur-quick) var(--ease-out);
 }
-.xp-reset::before { content: "↺"; font-size: 1rem; line-height: 1; }
-.xp-reset:hover { background: var(--mat); border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
-.xp-readout { font-variant-numeric: tabular-nums; margin: 0.75rem 0 0; font-size: 0.92rem; line-height: 1.65; color: var(--ink); min-height: 4.95em; }
-.xp-schematic, .xp-sources { margin: 0.6rem 0 0; font-size: 0.78rem; line-height: 1.55; color: var(--muted); }
-.xp-schematic { padding-top: 0.75rem; border-top: 1px solid var(--rule); }
-.xp-sources a { color: inherit; }
+.xp-play svg { width: 1.7rem; height: 1.7rem; fill: currentColor; }
+.xp-play:hover { transform: scale(1.06); }
+.xp-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.xp-play:not(.playing) .xp-icon-pause, .xp-play.playing .xp-icon-play { display: none; }
+.xp-readout { font-variant-numeric: tabular-nums; margin: 0.4rem 0 0; font-size: 1rem; line-height: 1.6; color: var(--ink); min-height: 6.4em; }
+@media (min-width: 40rem) { .xp-readout { min-height: 3.2em; } }
+/* A tall drawing (vh > 0.9 vw) on a wide screen: the picture fills one side, the words and the control the other. */
+@media (min-width: 48rem) {
+  .xp-tall { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto auto auto 1fr; column-gap: calc(var(--xp-pad) * 1.2); }
+  .xp-tall > :not(.xp-stage) { grid-column: 1; }
+  .xp-tall > .xp-stage { grid-column: 2; grid-row: 1 / -1; align-self: start; margin-block: calc(-1 * var(--xp-pad)); margin-inline: 0 calc(-1 * var(--xp-pad)); }
+  .xp-tall .xp-headline { min-height: 3.75em; }
+  .xp-tall .xp-readout { min-height: 9.6em; }
+}
+/* What is simplified, and the sources: one line until the reader opens it. */
+.xp-about { margin-top: 0.75rem; border-top: 1px solid var(--rule); font-size: 0.8125rem; line-height: 1.6; color: var(--muted); }
+.xp-about summary { padding-block: 0.75rem; min-height: 2.75rem; font-weight: 600; cursor: pointer; }
+.xp-about p { margin: 0 0 0.6rem; }
+.xp-about a { color: inherit; }

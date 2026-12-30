@@ -1,7 +1,7 @@
 // Interactive explainers inside printed figures (build: tools/web/45_explorables.py).
 // Each figure gets a toggle between the explainer and the printed image. The explainer loads when it nears the view.
 // One value drives a drawing on a canvas. A native range input holds the value for keyboard, touch and screen
-// readers. An HTML handle over the canvas follows the pointer 1:1; keys, marks, reset and the first-view hint move
+// readers. An HTML handle over the canvas follows the pointer 1:1; keys, marks and the first-view hint move
 // the value with a short ease. Per frame: one canvas redraw, one handle transform, one short text. A canvas keeps a
 // drag at 60 fps on a phone: SVG attribute changes cost style, pre-paint and layer work on this very long page.
 //
@@ -11,7 +11,9 @@
 //                                                optional note. Each part sits in a fixed-width slot, so nothing moves.
 //   animated?: true                              water and salt move slowly: env.time runs (FLOW_FPS frames a second at most)
 //   create(spec, env) -> {                       prepares fixed shapes once
-//     draw(ctx, value, env) -> summary string    draws one frame in drawing units
+//     draw(ctx, value, env) -> summary string    draws one frame in drawing units. The summary is "headline\nsentence":
+//                                                the headline (up to 8 words) shows over the drawing and follows the value
+//                                                live; the sentence shows under the control when a move ends
 //     handle(value) -> [x, y]                    where the drag handle sits
 //     drag(point, start) -> value               value for a pointer at point ({x, y} in drawing units)
 //     move?(value, env) -> summary string        moves overlay elements by transform and opacity only
@@ -24,7 +26,7 @@
 //      next frame too, for a one-off animation), color(token), gradient(key, x0, y0, x1, y1, stops),
 //      layer(key, [x, y, w, h], draw) -> a bitmap of draw() for parts that never change (copy it with ctx.drawImage),
 //      overlay(tag, className) -> an element over the canvas (and under the handle), scale (CSS px per unit), view,
-//      label(ctx, text, x, y, options), figures(ctx, text, x, y, options) for a number with fixed-width digits,
+//      label(ctx, text, x, y, options) (halo: a colour token, or null for none on a plain dark or light ground), figures(ctx, text, x, y, options) for a number with fixed-width digits,
 //      textWidth(ctx, text, {size, weight}) -> width of a label in drawing units.
 // All feature scripts share one scope (site/features/README.md): only explorableKit is global here.
 const explorableKit = (() => {
@@ -56,6 +58,7 @@ const number = (value, digits = 0) => {
 const iso = (text) => `\u2068${text}\u2069`;
 const MINUS = "\u2212";
 const valueText = (kind, v, spec) => { const p = kind.valueParts(v, spec); return `${p.num} ${p.unit}${p.note ? ` (${p.note})` : ""}`; };
+const PLAY_MS = 12000; // The play button runs the whole range in this time, unless control.play_ms says otherwise.
 const FLOW_FPS = 20; // Slow motion of water and salt: enough frames to read as flow, few enough to cost little.
 const easeOut = (t) => 1 - (1 - t) ** 3;
 // A path through points, for a Path2D or the context itself.
@@ -78,8 +81,8 @@ function makeEnv(box) {
   const colors = new Map(), gradients = new Map(), layers = new Map(), sprites = new Map(), widths = new Map();
   let ctx = null, family = "";
   // A label as a bitmap at the current size, font and theme: text drawn left-aligned at (0, 0), with its box.
-  function sprite(text, size, weight, color) {
-    const key = `${text}|${size}|${weight}|${color}|${env.pixel}`;
+  function sprite(text, size, weight, color, haloToken) {
+    const key = `${text}|${size}|${weight}|${color}|${haloToken}|${env.pixel}`;
     if (!sprites.has(key)) {
       if (sprites.size > 400) sprites.clear(); // Labels with changing numbers must not grow the cache without end.
       const font = `${weight} ${size * env.unit}px ${family}`, halo = 2.75 * env.unit;
@@ -98,9 +101,11 @@ function makeEnv(box) {
       b.direction = "rtl";
       b.textAlign = "left";
       b.lineJoin = "round";
-      b.lineWidth = 3.5 * env.unit;
-      b.strokeStyle = env.color("--paper");
-      b.strokeText(text, 0, 0);
+      if (haloToken) {
+        b.lineWidth = 3 * env.unit;
+        b.strokeStyle = env.color(haloToken);
+        b.strokeText(text, 0, 0);
+      }
       b.fillStyle = env.color(color);
       b.fillText(text, 0, 0);
       sprites.set(key, { bitmap, x0, y0, w: bitmap.width / env.pixel, h: bitmap.height / env.pixel, width: m.width });
@@ -148,8 +153,8 @@ function makeEnv(box) {
     // Hebrew label with a paper halo, about `size` CSS pixels at any width. align: "left", "right" or "center".
     // Each label is drawn once into a small bitmap (text with a halo is slow to draw without a GPU); a frame copies
     // it, at whole device pixels when the label is not rotated, so it stays sharp.
-    label(c, text, x, y, { align = "center", size = 13, weight = 600, color = "--ink", rotate = 0 } = {}) {
-      const s = sprite(text, size, weight, color);
+    label(c, text, x, y, { align = "center", size = 13, weight = 600, color = "--ink", rotate = 0, halo = "--paper" } = {}) {
+      const s = sprite(text, size, weight, color, halo);
       const left = x + (align === "left" ? 0 : align === "right" ? -s.width : -s.width / 2);
       const m = c.getTransform();
       if (!rotate && !m.b && !m.c && Math.abs(m.a - env.pixel) < 1e-6 && Math.abs(m.d - env.pixel) < 1e-6) {
@@ -206,7 +211,8 @@ async function setUp(figure, box) {
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const head = el("div", "xp-head");
-  head.append(el("p", "xp-title", spec.title), el("p", "xp-instruction", spec.instruction));
+  const headline = el("p", "xp-headline");
+  head.append(el("p", "xp-title", spec.title), headline);
   const stage = el("div", "xp-stage");
   stage.style.aspectRatio = `${vw} / ${vh}`;
   const canvas = el("canvas", "xp-canvas");
@@ -247,11 +253,13 @@ async function setUp(figure, box) {
     marks.append(b);
   }
   if (marks.childElementCount) track.append(marks);
-  const reset = el("button", "xp-reset", "איפוס");
-  reset.type = "button";
+  const play = el("button", "xp-play");
+  play.type = "button";
+  play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="xp-icon-play" d="M8 5.5v13l11-6.5z"/><path class="xp-icon-pause" d="M7 5.5h3.6v13H7zM13.4 5.5H17v13h-3.6z"/></svg>';
   const top = el("div", "xp-control-head");
   top.append(label, output);
-  controls.append(top, track, reset);
+  controls.append(top, play, track);
+  input.setAttribute("aria-description", spec.instruction);
 
   const readout = el("p", "xp-readout");
   // Screen readers hear the summary when a move ends, not on every frame of a drag.
@@ -264,6 +272,7 @@ async function setUp(figure, box) {
     li.append(el("span", `xp-swatch xp-swatch-${item.swatch}`), item.label);
     legend.append(li);
   }
+  box.classList.toggle("xp-tall", vh > 0.9 * vw);
   box.prepend(head, stage, ...(legend.childElementCount ? [legend] : []), controls, readout, live);
   box.hidden = false;
 
@@ -300,6 +309,15 @@ async function setUp(figure, box) {
   let value = c.start, summary = "", scale = 1, moving = false, touched = false; // touched: the reader moved it.
   let frame = 0, tween = 0, pending = c.start; // pending: the newest value asked for; redraws use it, not `value`.
 
+  // The summary's two parts. The headline follows the value; the sentence waits for the end of a move, so a drag does
+  // not reflow the page on every frame. While the story plays, the sentence changes with the headline.
+  function tell(final) {
+    const [title, text = ""] = summary.split("\n");
+    const turned = headline.textContent !== title;
+    if (turned) headline.textContent = title;
+    if ((final || (playing && turned)) && readout.textContent !== text) readout.textContent = text;
+  }
+
   let canvasValue = NaN; // The value the canvas shows; NaN after a resize or theme change.
   function drawCanvas(v) {
     const dpr = devicePixelRatio || 1;
@@ -328,8 +346,7 @@ async function setUp(figure, box) {
     const note = parts.note ? `(${parts.note})` : "";
     if (noteSlot.textContent !== note) noteSlot.textContent = note;
     fill.style.transform = `scaleX(${((v - c.min) / span).toFixed(4)})`;
-    // The paragraph changes when a move ends, so a drag does not reflow the page on every frame.
-    if (!moving && readout.textContent !== summary) readout.textContent = summary;
+    tell(!moving);
   }
   // Pointer moves can come faster than frames: draw the newest value once per frame.
   function show(v) {
@@ -337,13 +354,49 @@ async function setUp(figure, box) {
     if (frame) return;
     frame = requestAnimationFrame(() => { frame = 0; paint(pending); });
   }
+  // Play: the value runs to the end at an even pace; at the end it starts again. Any other input stops it.
+  // With reduced motion it steps from mark to mark instead of moving.
+  let playing = 0; // The id of the running frame or timer.
+  const showPlay = () => {
+    play.classList.toggle("playing", Boolean(playing));
+    play.setAttribute("aria-label", playing ? "עצירה" : "הפעלה");
+  };
+  function stop() {
+    if (!playing) return;
+    cancelAnimationFrame(playing); clearTimeout(playing);
+    playing = 0; moving = false;
+    showPlay();
+  }
+  function run() {
+    cancelAnimationFrame(tween); tween = 0;
+    const from = value >= c.max - c.step / 2 ? c.min : value;
+    const stops = [...(spec.marks ?? []).map((m) => m.value), c.max].filter((v) => v > from).sort((a, b) => a - b);
+    const set = (v) => { input.value = String(snap(v)); paint(v); };
+    if (reduceMotion.matches) {
+      const next = () => { set(stops.shift()); if (stops.length) playing = setTimeout(next, 2500); else { stop(); commit(); } };
+      playing = setTimeout(next, from === value ? 0 : 1200);
+      set(from);
+    } else {
+      moving = true;
+      const speed = span / (c.play_ms ?? PLAY_MS), t0 = performance.now();
+      const step = (now) => {
+        const v = Math.min(c.max, from + Math.max(0, now - t0) * speed);
+        set(v);
+        if (v < c.max) playing = requestAnimationFrame(step); else { stop(); commit(); }
+      };
+      playing = requestAnimationFrame(step);
+    }
+    showPlay();
+  }
   function setValue(v) {
+    stop();
     cancelAnimationFrame(tween); tween = 0;
     v = clamp(v, c.min, c.max);
     input.value = String(snap(v));
     show(v);
   }
   function animateTo(target, duration = 380) {
+    stop();
     target = snap(target);
     input.value = String(target);
     cancelAnimationFrame(tween);
@@ -361,7 +414,7 @@ async function setUp(figure, box) {
   }
   function commit() {
     input.setAttribute("aria-valuetext", valueText(kind, Number(input.value), spec));
-    requestAnimationFrame(() => { if (!moving) { readout.textContent = summary; live.textContent = summary; } });
+    requestAnimationFrame(() => { if (!moving) { tell(true); live.textContent = summary.replace("\n", ": "); } });
   }
 
   // touch-action: none on the handle stops scrolling; these also stop a long-press menu and a late scroll.
@@ -372,6 +425,7 @@ async function setUp(figure, box) {
     down.preventDefault();
     markHintSeen(figure.id);
     touched = true;
+    stop();
     handle.setPointerCapture(down.pointerId);
     stage.classList.add("dragging");
     moving = true;
@@ -406,7 +460,14 @@ async function setUp(figure, box) {
     touched = true;
     animateTo(target, 220);
   });
-  reset.addEventListener("click", () => { touched = true; animateTo(c.start, 520); });
+  play.addEventListener("click", () => {
+    markHintSeen(figure.id);
+    touched = true;
+    if (playing) { stop(); commit(); } else run();
+  });
+  showPlay();
+  // A story that plays off screen has no reader.
+  new IntersectionObserver((entries) => { if (!entries[0].isIntersecting && playing) { stop(); commit(); } }).observe(stage);
 
   // The canvas matches its box in device pixels; drawings work in their own units (`scale` CSS px each).
   new ResizeObserver(() => {

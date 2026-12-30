@@ -6,7 +6,7 @@
 
 For each figure.has-explorable, at phone and desktop width, light and dark (reduced motion):
 it must load without script or console errors, move with the arrow keys (Shift: larger steps), follow a drag
-in the drawing, announce a summary in its live region, reset, toggle to the printed image, and pass axe.
+in the drawing, announce a summary in its live region, play and stop, toggle to the printed image, and pass axe.
 While a drag runs, the value line and the explanation must not move (stable numbers).
 Touch, on a phone (is_mobile, real touch events through CDP): dragging the handle changes the value without
 scrolling the page or selecting text; a swipe that starts on the handle does not scroll; one elsewhere on the drawing does.
@@ -16,7 +16,7 @@ Heavy parts, on by default in GitHub Actions (GITHUB_ACTIONS=true), or with --pe
   measure for plain mouse moves over the drawing without a drag (a CI runner without a GPU may not reach 60 fps at 4x for any page).
   --trace also saves a Chromium trace of each drag to SHOT_DIR;
 - videos (VIDEO_DIR, in CI SHOT_DIR/videos): each explainer at phone size, dragged with real touch events, and at desktop
-  size with a mouse, keys, a mark and reset (motion on).
+  size with a mouse, keys, a mark and the play button (motion on).
 No element of the book may reach past the viewport, and the page may not scroll sideways, during or after
 interaction (each explainer moved through its full range). After a jump to an explainer's figure, the figure may
 not move while the explainer replaces the printed image, nor when the toggle switches between the two.
@@ -185,10 +185,23 @@ with sync_playwright() as p:
                 page.wait_for_timeout(300)
                 if not fig.locator("[aria-live]").inner_text().strip():
                     problems.append(f"{where}: live region is empty after a keyboard move")
-                fig.locator(".xp-reset").click()
+                # Play from the start moves the value on (with reduced motion: to the next mark), and a second press stops it.
+                page.keyboard.press("Home")
                 page.wait_for_timeout(200)
-                if slider.input_value() != start:
-                    problems.append(f"{where}: reset does not restore {start}")
+                low = slider.input_value()
+                play = fig.locator(".xp-play")
+                play.click()
+                page.wait_for_timeout(1500)
+                if slider.input_value() == low:
+                    problems.append(f"{where}: play does not move the value from {low}")
+                play.click()
+                page.wait_for_timeout(100)
+                held = slider.input_value()
+                page.wait_for_timeout(2700)
+                if slider.input_value() != held:
+                    problems.append(f"{where}: play goes on after a second press")
+                if not 0 < len(fig.locator(".xp-headline").inner_text().split()) <= 10:
+                    problems.append(f"{where}: the headline has 0 or more than 10 words: {fig.locator('.xp-headline').inner_text()!r}")
                 if width > 600:
                     # Positions of the label, the unit and the explanation must not change in the middle of a drag.
                     # Positions inside the card (so a shift of the whole page is told apart), plus the card itself.
@@ -374,7 +387,7 @@ with sync_playwright() as p:
             problems.append(f"{fig_id}: slow drag at 4x CPU: longest task {stats['long']:.0f} ms, p95 frame {stats['p95']:.1f} ms (allowed {floor:.1f})")
     page.close()
 
-    # Videos for review: scroll in (the hint plays), drag down and up, Shift steps, a mark, reset.
+    # Videos for review: scroll in (the hint plays), drag down and up, Shift steps, a mark, play.
     if videos:
         videos.mkdir(parents=True, exist_ok=True)
         for name, size in (("phone", {"width": 393, "height": 852}), ("desktop", {"width": 1280, "height": 800})):
@@ -413,8 +426,9 @@ with sync_playwright() as p:
                 if marks.count():
                     marks.nth(marks.count() // 2).click()
                     page.wait_for_timeout(800)
-                fig.locator(".xp-reset").click()
-                page.wait_for_timeout(1000)
+                page.keyboard.press("Home")
+                fig.locator(".xp-play").click()
+                page.wait_for_timeout(13000)
                 video = page.video
                 context.close()
                 shutil.move(video.path(), videos / f"{fig_id}-{name}.webm")
