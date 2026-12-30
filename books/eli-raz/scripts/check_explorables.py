@@ -433,7 +433,7 @@ with sync_playwright() as p:
                 fig, slider = open_explainer(page, fig_id)
                 page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-stage").element_handle())
                 page.wait_for_timeout(2600)  # The first-view hint plays.
-                if phone:
+                if phone and has_handle(fig):
                     # A real finger drag on the handle, down then up: the page must stay still in the video.
                     tcdp = context.new_cdp_session(page)
                     for sign in (1, -1):
