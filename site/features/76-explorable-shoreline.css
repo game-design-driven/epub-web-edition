@@ -1,10 +1,16 @@
-/* Shoreline maps (76-explorable-shoreline.js). The map and the chart panel sit side by side in a tall drawing, so the
-   stage keeps a phone-like width on wide screens and the whole drawing stays in view. --xp-map-dim: the opacity of a
-   paper veil over the light relief image (0 in light mode). */
-:root { --xp-map-dim: 0; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --xp-map-dim: 0.58; } }
-:root[data-theme="dark"] { --xp-map-dim: 0.58; }
-.explorable:is([data-kind="dead-sea"], [data-kind="lisan"]) .xp-stage { max-width: 30rem; margin-inline: auto; }
-/* Legend swatches: the 1900 shoreline (dashed) and the evaporation ponds (hatched), as drawn on the map. */
-.xp-swatch-shore-then { background: none; box-shadow: none; border-top: 2px dashed var(--xp-brine-ink); height: 0; }
-.xp-swatch-ponds { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--xp-land-edge) 55%, transparent) 0 1px, transparent 1px 4px); }
+/* Shoreline maps (76-explorable-shoreline.js) and the modern side of the old maps (79-explorable-old-map.js).
+   --xp-map-tone is multiplied into the light relief image: white in light mode, a night tone in dark mode. */
+:root {
+  --xp-map-tone: #ffffff; --xp-shallow: #4fa3a3; --xp-deep: #0f5c63; --xp-foam: #f7fbf8; --xp-on-water: #ffffff;
+  --xp-bed: #fffdf8; --xp-bed-old: #f3e6d2; --xp-then: #8f3f22; --xp-pond: #a9dcd6; --xp-pond-edge: #4d8f8c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --xp-map-tone: #6b5f55; --xp-shallow: #3a98a0; --xp-deep: #0d4a54; --xp-foam: #cfe9e6;
+    --xp-bed: #f1e9dc; --xp-bed-old: #c9b799; --xp-then: #f0a27c; --xp-pond: #5f9f9d; --xp-pond-edge: #1f4c4e;
+  }
+}
+:root[data-theme="dark"] {
+  --xp-map-tone: #6b5f55; --xp-shallow: #3a98a0; --xp-deep: #0d4a54; --xp-foam: #cfe9e6;
+  --xp-bed: #f1e9dc; --xp-bed-old: #c9b799; --xp-then: #f0a27c; --xp-pond: #5f9f9d; --xp-pond-edge: #1f4c4e;
+}
