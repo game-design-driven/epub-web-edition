@@ -20,7 +20,8 @@ Heavy parts, on by default in GitHub Actions (GITHUB_ACTIONS=true), or with --pe
 No element of the book may reach past the viewport, and the page may not scroll sideways, during or after
 interaction (each explainer moved through its full range). After a jump to an explainer's figure, the figure may
 not move while the explainer replaces the printed image, nor when the toggle switches between the two.
-Usage: uv run scripts/check_explorables.py WEB_DIR AXE_JS [SHOT_DIR [VIDEO_DIR]] [--perf] [--trace]
+Usage: uv run scripts/check_explorables.py WEB_DIR AXE_JS [SHOT_DIR [VIDEO_DIR]] [--perf] [--trace] [--only=FIG[,FIG..]]
+--only checks some figures, for work on one drawing; the full check runs without it.
 """
 import functools
 import http.server
@@ -35,7 +36,8 @@ from playwright.sync_api import Page, TimeoutError as PlaywrightTimeout, sync_pl
 ci = os.environ.get("GITHUB_ACTIONS") == "true"
 perf = "--perf" in sys.argv or ci
 trace = "--trace" in sys.argv
-args = [a for a in sys.argv[1:] if a not in ("--perf", "--trace")]
+only = {fig for a in sys.argv if a.startswith("--only=") for fig in a.removeprefix("--only=").split(",")}
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
 web, AXE = Path(args[0]), Path(args[1])
 shots = Path(args[2]) if len(args) > 2 else None
 videos = Path(args[3]) if len(args) > 3 else (shots / "videos" if ci and shots else None)
@@ -162,6 +164,9 @@ with sync_playwright() as p:
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.goto(URL, wait_until="load", timeout=90000)
             ids = page.eval_on_selector_all("figure.has-explorable", "els => els.map(e => e.id)")
+            if missing := only - set(ids):
+                sys.exit(f"--only: no explainer in {sorted(missing)}")
+            ids = [i for i in ids if not only or i in only]
             if not ids:
                 problems.append("no figure.has-explorable in the page")
             page.add_script_tag(path=str(AXE))
@@ -320,7 +325,7 @@ with sync_playwright() as p:
         where = f"{fig_id} touch"
         fig, slider = open_explainer(page, fig_id)
         page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-stage").element_handle())
-        page.wait_for_timeout(600)
+        page.wait_for_timeout(2800)  # The first-view hint moves the handle for about 2 s.
         box = fig.locator(".xp-handle").bounding_box()
         hx, hy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         y0, v0 = page.evaluate("scrollY"), slider.input_value()

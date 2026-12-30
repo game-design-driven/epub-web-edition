@@ -355,7 +355,7 @@ async function setUp(figure, box) {
     frame = requestAnimationFrame(() => { frame = 0; paint(pending); });
   }
   // Play: the value runs to the end at an even pace; at the end it starts again. Any other input stops it.
-  // With reduced motion it steps from mark to mark instead of moving.
+  // With reduced motion it steps instead of moving.
   let playing = 0; // The id of the running frame or timer.
   const showPlay = () => {
     play.classList.toggle("playing", Boolean(playing));
@@ -370,7 +370,9 @@ async function setUp(figure, box) {
   function run() {
     cancelAnimationFrame(tween); tween = 0;
     const from = value >= c.max - c.step / 2 ? c.min : value;
-    const stops = [...(spec.marks ?? []).map((m) => m.value), c.max].filter((v) => v > from).sort((a, b) => a - b);
+    // Without motion: the marks, or five even steps when there are too few marks to tell the story.
+    const marked = (spec.marks ?? []).map((m) => m.value);
+    const stops = [...(marked.length > 3 ? marked : [0.2, 0.4, 0.6, 0.8].map((k) => snap(c.min + k * span))), c.max].filter((v) => v > from).sort((a, b) => a - b);
     const set = (v) => { input.value = String(snap(v)); paint(v); };
     if (reduceMotion.matches) {
       const next = () => { set(stops.shift()); if (stops.length) playing = setTimeout(next, 2500); else { stop(); commit(); } };
