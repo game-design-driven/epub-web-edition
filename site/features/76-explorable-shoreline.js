@@ -149,7 +149,7 @@ function makeMap(map, env, { box, height, widest, bed, reach }) {
 }
 
 // The strip under the map: the water level over time as a body of water, darker up to the value of the moment.
-function makeStrip(spec, env, { top, curve, low, high, token }) {
+function makeStrip(spec, env, { top, curve, low, high, token, labelAt }) {
   const { min, max } = spec.control, pad = 24;
   const x = (v) => pad + ((v - min) / (max - min)) * (W - 2 * pad);
   const y = (level) => top + 12 + ((high - level) / (high - low)) * (STRIP - 22);
@@ -179,7 +179,7 @@ function makeStrip(spec, env, { top, curve, low, high, token }) {
       ctx.strokeStyle = env.color("--ink");
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, bottom); ctx.stroke();
-      env.label(ctx, spec.texts.strip, 10, bottom - 8, { align: "left", size: 12, weight: 700, color: "--xp-on-water", halo: null });
+      env.label(ctx, spec.texts.strip, labelAt, top + 15, { size: 12, weight: 700, color: "--soft", halo: null });
     },
     handle: (value) => [x(value), y(interpolate(curve, value))],
     // The handle rides the curve: sideways it follows the pointer, and pulling it down also moves on in time.
@@ -212,7 +212,7 @@ explorableKit.kinds["dead-sea"] = {
     const lake = makeMap(map, env, { box: [x0, y0, x1 - x0, y1 - y0], height: DS_H, widest: start, bed: ["--xp-bed", "--xp-bed-old"], reach: 34 });
     const curve = [];
     for (let year = spec.control.min; year <= spec.control.max; year += 0.5) curve.push([year, deadSeaLevel(year, spec)]);
-    const strip = makeStrip(spec, env, { top: DS_H, curve, low: -446, high: start, token: "--xp-deep" });
+    const strip = makeStrip(spec, env, { top: DS_H, curve, low: -446, high: start, token: "--xp-deep", labelAt: 350 });
     const ponds = new Path2D();
     for (const ring of map.ponds) polyline(ponds, ring.map(([lon, lat]) => at(lon, lat)), true);
     const sinkholes = spec.data.sinkholes.points;
@@ -229,10 +229,6 @@ explorableKit.kinds["dead-sea"] = {
           ctx.beginPath(); ctx.rect(0, 0, W, DS_H); ctx.clip();
           const dry = pondsAt(year);
           ctx.lineJoin = "round";
-          if (dry < 1) { // Under the flood grid: lake water where the ponds are today.
-            ctx.fillStyle = ctx.strokeStyle = env.color("--xp-shallow");
-            ctx.lineWidth = 2.5; ctx.fill(ponds); ctx.stroke(ponds);
-          }
           lake.water(ctx, code, first);
           if (dry > 0) faded(ctx, dry, () => {
             ctx.fillStyle = env.color("--xp-pond"); ctx.fill(ponds);
@@ -240,7 +236,7 @@ explorableKit.kinds["dead-sea"] = {
           });
           ctx.strokeStyle = env.color("--xp-then"); ctx.lineWidth = 1.4;
           faded(ctx, ramp(year, spec.control.min + 4, 1955), () => ctx.stroke(lake.shore(first)));
-          // Below the level of the elevation model the drawn shore stops: it turns to dots, and a label says why.
+          // Below the level of the elevation model the drawn shore stops: its white line fades, and a label says that the sea goes on.
           const beyond = ramp(level, map.dem_lake, map.dem_lake - 3);
           ctx.strokeStyle = env.color("--xp-foam"); ctx.lineWidth = 1.6; ctx.lineCap = "round";
           faded(ctx, 1 - beyond, () => ctx.stroke(lake.shore(code)));
@@ -255,7 +251,7 @@ explorableKit.kinds["dead-sea"] = {
           faded(ctx, dry, () => env.label(ctx, t.ponds, ...place.south, { size: 13, weight: 700 }));
           faded(ctx, beyond, () => env.label(ctx, t.beyond, ...place.beyond, { size: 13, weight: 700, color: "--xp-on-water", halo: null }));
           faded(ctx, shown, () => {
-            const [x, y] = place.count, size = 24 + 16 * ramp(n, 0, 6000);
+            const [x, y] = place.count, size = 22 + 12 * ramp(n, 0, 6000);
             env.label(ctx, number(Math.round(n / 10) * 10), x, y, { size, weight: 800, color: "--accent" });
             env.label(ctx, year > lastCount ? t.count_end : t.count, x, y + 18, { size: 13, weight: 700 });
           });
@@ -299,7 +295,7 @@ explorableKit.kinds.lisan = {
     for (let v = spec.control.min; v <= spec.control.max + 1e-6; v += 0.1) curve.push([v, lisanLevel(v, spec)]);
     const [peakAt, peak] = curve.reduce((a, b) => (b[1] > a[1] ? b : a));
     const lake = makeMap(map, env, { box: [0, 0, ...map.screen], height: H, widest: peak, bed: ["--xp-bed", "--xp-bed-old"], reach: 22 });
-    const strip = makeStrip(spec, env, { top: H, curve, low: -400, high: peak, token: "--xp-deep" });
+    const strip = makeStrip(spec, env, { top: H, curve, low: -400, high: peak, token: "--xp-deep", labelAt: 190 });
     const p = map.points;
     return {
       draw(ctx, value) {
@@ -312,9 +308,8 @@ explorableKit.kinds.lisan = {
           ctx.strokeStyle = env.color("--xp-foam"); ctx.lineWidth = 1.3; ctx.lineCap = "round";
           ctx.stroke(lake.shore(code));
           ctx.drawImage(env.layer("lisan-labels", [0, 0, W, H], (c) => {
-            c.strokeStyle = env.color("--xp-on-water"); c.lineWidth = 1.5; c.setLineDash([1, 4]); c.lineCap = "round";
+            c.strokeStyle = env.color("--xp-pond"); c.lineWidth = 1.2; c.lineCap = "round";
             c.stroke(lake.shore(lake.lakeCode));
-            c.setLineDash([]);
             env.label(c, t.today, 300, p.lake[1] + 4, { size: 13, weight: 700 });
             c.strokeStyle = env.color("--ink"); c.lineWidth = 1;
             c.beginPath(); c.moveTo(258, p.lake[1]); c.lineTo(p.lake[0] + 14, p.lake[1]); c.stroke();

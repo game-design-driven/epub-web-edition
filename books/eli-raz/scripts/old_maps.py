@@ -4,26 +4,26 @@
 # ///
 """Build the "old map and today" explainers of chapter a07 (site/explorables/fig-a07-0{2,4,5,7}.json, kind old-map).
 
-The printed map stays as it is. Today's map is drawn into the frame of the printed image instead:
+The frame is a map of today, north up. The scan of the old map is laid over it:
 1. Places named on the old map are read by eye on the release image (pixel of the symbol, or the middle of the name
    when the map has no symbol). Their real positions come from Wikidata (P625) or OpenStreetMap nodes.
 2. A similarity transform (turn, one scale, shift; no shear, no warp) is fitted by least squares from image pixels to
    kilometres east and north of 31.5 N 35.5 E. A similarity keeps the shape of the old map, so what the reader sees is
-   the map's own distortion. The residual of each place, in km, goes into the JSON.
-3. Check places are not fitted: their offset shows a known error of the map (the Arnon of Fuller, the Yarmouk of the
-   Peutinger map).
-4. Today's geometry goes through the inverse transform into image pixels: the Dead Sea (OSM relation 9351124) and the
-   salt ponds of its southern basin (OSM landuse=salt_pond), the lower Jordan (OSM), the Mediterranean coast
-   (Natural Earth 10m coastline, public domain).
+   the map's own distortion. The fit uses every place with fitted = True; the page shows the ones with a label side.
+3. Check places are not fitted: their offset shows a known error of the map (the Arnon, the Yarmouk).
+4. The Peutinger map is not to scale and has no fit: it is turned north up and laid with its lake on today's lake.
+5. The shore of the drawn lake ("lake") is traced by hand on the release image.
 
 Sources:
+- Relief: Copernicus DEM GLO-90, free licence, notice in map_common.DEM_NOTICE[90].
+- Today's Dead Sea (relation 9351124), the salt ponds of its southern basin (landuse=salt_pond), the lower Jordan and
+  the Yarmouk: OpenStreetMap via Overpass (© OpenStreetMap contributors, ODbL); element IDs in QUERY and PLACES.
 - Wikidata, P625 of each item in PLACES (CC0): https://www.wikidata.org/wiki/<id>
-- OpenStreetMap via Overpass (© OpenStreetMap contributors, ODbL): element IDs in QUERY and PLACES.
-- Natural Earth v5.1.2 ne_10m_coastline (public domain): https://www.naturalearthdata.com/
 - Release images: books/eli-raz/epub-src-release/OEBPS/images (built by tools/ingest_pdf.py --release); their rights
   are in book.toml and NOTICE.md. The web build serves them as book/OEBPS/images/<name>.
 
 Usage: uv run scripts/old_maps.py   (needs the release EPUB tree; run scripts/check.py once first)
+Writes site/explorables/<figure>.json and site/data/old-map-<figure>.json (the relief).
 Known limit: kilometres come from a flat projection around 31.5 N (equirectangular). Over these frames (up to 200 km)
 the error is under 1%, far below the residuals. Revisit if a fitted map covers more than about 300 km.
 """
@@ -35,13 +35,17 @@ import time
 import numpy as np
 from PIL import Image
 
-from map_common import ROOT, download, km_per_degree_lon, natural_earth, osm_element, osm_line, osm_rings, overpass
+from map_common import (DEM_NOTICE, DEM_PIXELS_PER_DEGREE, ROOT, download, km_per_degree_lon, osm_element, osm_line, osm_rings,
+                        overpass)
+from shoreline_maps import DEM_SOURCE, WIDE, tinted, webp, wide_heights
 
 IMAGES = ROOT / "epub-src-release" / "OEBPS" / "images"
+DATA = ROOT / "site" / "data"
 OUT = ROOT / "site" / "explorables"
 WIKIDATA = ROOT / "work" / "wikidata"
 LAT0, LON0 = 31.5, 35.5
 KM_PER_DEG_LAT = 110.574
+WIDTH = 400  # Drawing units across the frame.
 
 DEAD_SEA = 9351124  # OSM relation, Wikidata Q23883 (also used by scripts/jordan_maps.py).
 JORDAN = "Q40059"  # The Jordan river relation in OSM carries this Wikidata id.
@@ -58,6 +62,8 @@ way(r)(31.75,35.45,32.7,35.7);
 out geom;"""
 
 # Place key -> (Hebrew name, reference). A reference is ("wikidata", id) or ("osm", node id).
+YARMOUK_QUERY = '[out:json][timeout:60];way["waterway"="river"](32.5,35.5,33.0,36.4)["name:en"~"Yarm",i];out geom;'
+
 PLACES = {
     "jericho": ("יריחו", ("wikidata", "Q5687")),
     "olives": ("הר הזיתים", ("wikidata", "Q205976")),
@@ -92,90 +98,129 @@ P625_PICK = {
     "Q3805": (31.95, 35.9333),  # Amman: the old centre (Philadelphia, by the citadel), not the second point 2 km south.
 }
 
-SCHEMATIC = ("המפה הישנה לא עוותה. המפה של היום הוטלה עליה בהתאמה של סיבוב, קנה מידה אחד והזזה, בלי עיוות, לפי מקומות "
-             "שזוהו בשמם. מיקום המקומות במפה הישנה נקרא בעין, בדיוק של כמה פיקסלים. קו החוף של היום מ־OpenStreetMap.")
-INSTRUCTION = "גררו את הקו, או הזיזו את המחוון, כדי לחשוף את אותו שטח היום."
-LEGEND = [{"swatch": "lake", "label": "ים המלח היום"},
-          {"swatch": "old-map-ponds", "label": "בריכות האידוי היום"},
-          {"swatch": "old-map-shore", "label": "חוף ים המלח היום, על המפה הישנה"},
-          {"swatch": "old-map-place", "label": "המקום כפי שצויר"},
-          {"swatch": "old-map-real", "label": "המקום באמת"}]
+COMMON = ("המפה הישנה סובבה והוקטנה כולה יחד, בלי מתיחה ובלי עיוות, והונחה על תבליט של ימינו שבו הצפון למעלה. {fit} "
+          "מיקום המקומות וקו החוף של הים המצויר נקראו מהסריקה בעין, בדיוק של כמה פיקסלים. {extra}"
+          "גוון הנייר והצבע של הים המצויר הם תוספת להמחשה, ובתצוגה כהה הדיו בהיר והנייר כהה. קו החוף של היום הוא מ־OpenStreetMap.")
+INSTRUCTION = "גררו את הנקודה, או הזיזו את המחוון: המפה הישנה מסתובבת אל הצפון ונמוגה אל המפה של היום."
 
-# Figure -> what the explainer shows. "points": (place key, name as printed, (x, y) in the release image, fitted).
+# Figure -> what the explainer shows. "frame": km (west, east, south, north) of today's map.
+# "points": (place key, name as printed, (x, y) in the release image, fitted, label side or None: not shown).
+# "mover": the place that carries the handle. "story": (from value, headline, sentence).
 MAPS = {
     "fig-a07-02": {
-        "image": "p040-x169.jpeg",
-        "year": "המאה ה־4",
-        "title": "מפת פויטינגר והמפה של היום",
-        # Not fitted: the Peutinger map is a road map, stretched east-west and not to scale. Today's map is turned
-        # as the caption says (west up, north to the right) and framed so the three towns fill the box of the drawn ones.
-        "turn": 1j,
-        "loose": ("המפה אינה בקנה מידה, ולכן אין כאן מדידת סטייה. המפה של היום מסובבת כמו המפה הישנה, המערב "
-                  "למעלה, ומוקטנת כך ששלושת המקומות נכנסים למסגרת שלהם במפה הישנה."),
+        "image": "p040-x169.jpeg", "year": "המאה ה־4", "title": "מפת פויטינגר, המאה הרביעית",
+        "frame": (-66, 66, -36, 140),
+        "lay": {"turn": 1j, "lake_px": ((133, 175), (440, 185))},  # South and north end of the drawn lake.
+        "mover": "yarmouk",
         "points": [
-            ("jericho", "Herichonte", (583, 70), True),  # Two towers.
-            ("olives", "Mons Olivet", (300, 62), True),  # Middle of the drawn ridge.
-            ("amman", "Philadelfia", (80, 270), True),  # Two towers.
-            ("yarmouk", "Fl. Heromicas", (420, 212), False),  # Where the drawn river meets the lake.
+            ("jericho", "Herichonte", (583, 70), False, "left"),  # Two towers.
+            ("olives", "Mons Olivet", (300, 62), False, "left"),  # Middle of the drawn ridge.
+            ("yarmouk", "Fl. Heromicas", (420, 212), False, "right"),  # Where the drawn river meets the lake.
         ],
-        "old": ("המפה ערוכה לכיוון מערב: המערב למעלה והצפון מימין. יריחו, הר הזיתים ופילדלפיה (עמאן) ממוקמות בה "
-                "בתיאום טוב, כדברי הכיתוב. הירמוך (Heromicas) נשפך בה לים המלח, אבל במציאות הוא נשפך לירדן, "
-                "\u2068{yarmouk_km:.0f}\u2069 ק\"מ צפונה לשפך הירדן בים המלח."),
-        "sources": [("כיתוב האיור: כיוון המפה, הירמוך, יריחו, הר הזיתים ופילדלפיה", "fig-a07-02")],
+        "names": {"yarmouk": "שפך הירמוך"},
+        "lake": [(133, 178), (138, 150), (160, 128), (200, 118), (250, 110), (310, 110), (360, 122), (400, 142), (455, 162),
+                 (430, 205), (410, 212), (370, 228), (330, 215), (295, 236), (243, 235), (229, 211),
+                 (189, 214), (171, 194), (140, 188)],
+        "old_label": None, "now_label": "ים המלח", "now_at": (0, 4),
+        "extra": "פילדלפיה (עמאן) מצוירת במפה הישנה אבל לא סומנה כאן. ",
+        "story": [
+            (0, "מפת דרכים רומית: המערב למעלה", "במפה הזו הצפון בצד ימין. היא מראה סדר של מקומות לאורך הדרכים, לא מרחקים."),
+            (12, "מסובבים אותה: הצפון למעלה", "עכשיו הר הזיתים ויריחו נמצאים ממערב ומצפון לים, כמו במציאות."),
+            (42, "הסדר נכון, אבל נהר אחד זז", "הירמוך (Heromicas) מצויר כאילו הוא נשפך אל ים המלח עצמו."),
+            (86, "הירמוך נשפך לירדן, הרחק בצפון", "השפך האמיתי נמצא \u2068{yarmouk_km:.0f}\u2069 ק\"מ צפונה לים המלח. שאר המקומות מסודרים היטב סביב הים."),
+        ],
+        "sources": [("כיתוב האיור: כיוון המפה, הירמוך, יריחו והר הזיתים", "fig-a07-02")],
     },
     "fig-a07-04": {
-        "image": "p042-x177.png",
-        "year": "1584",
-        "title": "המפה הלטינית של 1584 והמפה של היום",
+        "image": "p042-x177.png", "year": "1584", "title": "מפה לטינית משנת 1584",
+        "frame": (-72, 60, -93, 52), "mover": "masada",
         "points": [
-            ("jericho", "Iericho", (35, 372), True),
-            ("ein_gedi", "Engadi mons", (205, 300), True),  # Middle of the name: the map has no symbol.
-            ("masada", "Massada", (265, 325), True),
-            ("mar_saba", "S. Saba", (233, 365), True),
-            ("herodium", "Herodium", (166, 357), True),
-            ("nebo", "M. Nebo", (50, 232), True),  # Middle of the name.
-            ("callirrhoe", "Callirrhoe B.", (55, 220), True),
-            ("machaerus", "Macherunta", (62, 266), True),
-            ("arnon", "Arnon", (95, 115), False),  # Where the drawn river meets the lake.
+            ("jericho", "Iericho", (35, 372), True, "left"),
+            ("ein_gedi", "Engadi mons", (205, 300), True, None),  # Middle of the name: the map has no symbol.
+            ("masada", "Massada", (265, 325), True, "left"),
+            ("mar_saba", "S. Saba", (233, 365), True, None),
+            ("herodium", "Herodium", (166, 357), True, None),
+            ("nebo", "M. Nebo", (50, 232), True, None),  # Middle of the name.
+            ("callirrhoe", "Callirrhoe B.", (55, 220), True, None),
+            ("machaerus", "Macherunta", (62, 266), True, None),
+            ("arnon", "Arnon", (95, 115), False, "right"),  # Where the drawn river meets the lake.
         ],
-        "old": ("צורת האגם, כמו במפות שבין ימי הביניים למאה ה־19, כמעט ללא קשר למציאות, והדגש על "
-                "השמות ההיסטוריים: סדום, עמורה, אדמה וצבויים מצוירות בתוך האגם. המקומות שעל החופים קרובים יותר "
-                "למקומם."),
+        "names": {"arnon": "שפך הארנון"},
+        "lake": [(98, 115), (125, 80), (165, 50), (205, 38), (255, 33), (300, 45), (340, 49), (355, 41), (373, 44),
+                 (391, 62), (412, 67), (431, 67), (447, 76), (475, 74), (509, 78), (531, 92), (566, 92), (588, 94), (609, 103),
+                 (630, 118), (650, 138), (658, 175), (655, 220), (640, 250), (630, 275), (605, 300),
+                 (565, 308), (520, 312), (470, 325), (420, 335), (385, 340), (365, 365), (346, 372), (330, 345), (310, 325),
+                 (303, 300), (290, 275), (265, 268), (240, 262), (225, 245), (205, 222), (190, 215), (170, 235), (140, 240),
+                 (125, 262), (112, 250), (108, 235), (100, 210), (75, 205), (62, 185), (80, 165), (75, 150), (95, 135)],
+        "old_label": (470, 200), "now_label": "ים המלח", "now_at": (0, 8),
+        "extra": "",
+        "story": [
+            (0, "כך ציירו את הים ב־1584", "ים ענק ומעוגל, וארבע ערים בתוכו: סדום, עמורה, אדמה וצבויים."),
+            (12, "הופכים את המפה: הצפון למעלה", "המפה צוירה כשהצפון למטה ומשמאל. אחרי הסיבוב אפשר להשוות אותה למפה של היום."),
+            (32, "החוף של היום, מעל המפה הישנה", "הים האמיתי צר, והוא תופס רק פינה קטנה מהים המצויר."),
+            (52, "המקומות זזים למקומם האמיתי", "המקומות שעל החוף קרובים למקומם הרבה יותר מצורת הים. הטבעת מסמנת היכן צוירו."),
+            (88, "ציירו שמות וסיפורים, לא חוף", "צורת הים במפות האלה כמעט ללא קשר למציאות. החשוב היה לציין את השמות מהמקורות."),
+        ],
         "sources": [("פסקת המפות המאוחרות: צורת האגם, השמות, ערי הכיכר", "a07-p005"), ("כיתוב האיור", "fig-a07-04")],
     },
     "fig-a07-05": {
-        "image": "p043-x181-replacement.jpg",
-        "year": "1650",
-        "title": "מפת פולר (1650) והמפה של היום",
+        "image": "p043-x181-replacement.jpg", "year": "1650", "title": "מפת פולר, 1650",
+        "frame": (-104, 32, -70, 66), "mover": "arnon",
         "points": [
-            ("jerusalem", "Ierusalem", (757, 30), True),  # Middle of the city drawing.
-            ("bethlehem", "Bethlehem", (680, 168), True),
-            ("hebron", "Kirjath-Arba Hebron", (638, 462), True),
-            ("ein_gedi", "Engedi", (1058, 562), True),
-            ("arad", "Arad", (847, 1165), True),
-            ("gaza", "Gaza", (27, 925), True),
-            ("ashkelon", "Askelon", (50, 767), True),
-            ("ashdod", "Ashdod Azotus", (58, 465), True),
-            ("arnon", "Arnon flu.", (1470, 105), False),  # Where the drawn river meets the lake.
+            ("jerusalem", "Ierusalem", (757, 30), True, "left"),  # Middle of the city drawing.
+            ("bethlehem", "Bethlehem", (680, 168), True, None),
+            ("hebron", "Kirjath-Arba Hebron", (638, 462), True, None),
+            ("ein_gedi", "Engedi", (1058, 562), True, None),
+            ("arad", "Arad", (847, 1165), True, None),
+            ("gaza", "Gaza", (27, 925), True, "right"),
+            ("ashkelon", "Askelon", (50, 767), True, None),
+            ("ashdod", "Ashdod Azotus", (58, 465), True, None),
+            ("arnon", "Arnon flu.", (1470, 105), False, "below"),  # Where the drawn river meets the lake.
         ],
-        "old": ("הצפון למעלה, ויהודה מצוירת בפירוט. אבל ים המלח רחב ומאורך מדי, וסדום, עמורה, אדמה וצבויים מצוירות "
-                "בתוכו כשהן בוערות. הארנון נשפך בה לצפון הימה; במציאות הוא נשפך באמצע החוף המזרחי."),
+        "names": {"arnon": "שפך הארנון"},
+        "lake": [(1085, 110), (1100, 85), (1180, 85), (1230, 95), (1290, 90), (1330, 70), (1400, 100), (1450, 95), (1490, 130),
+                 (1505, 180), (1490, 240), (1520, 320), (1535, 380), (1520, 440), (1545, 500), (1540, 560), (1550, 640),
+                 (1545, 720), (1590, 790), (1590, 860), (1565, 950), (1555, 1040), (1560, 1110), (1520, 1150), (1400, 1165),
+                 (1310, 1180), (1250, 1215), (1180, 1235), (1110, 1240), (1010, 1270), (1000, 1250), (1060, 1215),
+                 (1085, 1150), (1105, 1080), (1125, 1030), (1115, 960), (1080, 880), (1050, 800), (1060, 740), (1090, 680),
+                 (1075, 640), (1100, 590), (1085, 530), (1050, 480), (1030, 420), (1015, 350), (1030, 270), (1040, 190)],
+        "old_label": (1330, 960), "now_label": "ים המלח", "now_at": (0, 13),
+        "extra": "",
+        "story": [
+            (0, "1650: ערים בוערות בתוך הים", "פולר צייר את יהודה בפירוט רב, ובתוך ים המלח את סדום, עמורה, אדמה וצבויים כשהן בוערות."),
+            (12, "מיישרים את המפה אל הצפון", "לפי המקומות שבה, צריך לסובב את המפה מעט כדי שהצפון יהיה למעלה."),
+            (32, "החוף של היום, מעל המפה הישנה", "הים המצויר רחב וארוך הרבה יותר מהים האמיתי."),
+            (52, "הארנון יורד דרומה למקומו", "פולר צייר את שפך הארנון בקצה הצפוני. במציאות הוא באמצע החוף המזרחי."),
+            (88, "היבשה מדויקת יותר מהים", "ירושלים ועזה קרובות למקומן, אבל הים צויר גדול מדי והארנון צפוני מדי."),
+        ],
         "sources": [("כיתוב האיור: הארנון בצפון הימה", "fig-a07-05"),
                     ("פסקת המפות המאוחרות: ערי הכיכר הבוערות", "a07-p005")],
     },
     "fig-a07-07": {
-        "image": "p045-x189.png",
-        "year": "1806",
-        "title": "מפת זאטצן (1806) והמפה של היום",
+        "image": "p045-x189.png", "year": "1806", "title": "מפת זאטצן, 1806",
+        "frame": (-29, 15, -56, -7), "mover": "mazraa",
         "points": [
-            ("masada", "Masada aliis", (181, 92), True),  # Start of the name, at the drawn shore.
-            ("sodom", "Dschibbel Usdumm od. Sodom", (232, 540), True),  # Middle of the name of the ridge.
-            ("mazraa", "Gôr el Mesraa", (570, 358), True),  # Middle of the name of the district.
-            ("safi", "Gôr el Szâphia", (580, 540), True),  # Middle of the name of the district.
+            ("masada", "Masada aliis", (181, 92), True, "left"),  # Start of the name, at the drawn shore.
+            ("sodom", "Dschibbel Usdumm od. Sodom", (232, 540), True, None),  # Middle of the name of the ridge.
+            ("mazraa", "Gôr el Mesraa", (570, 358), True, "right"),  # Middle of the name of the district.
+            ("safi", "Gôr el Szâphia", (580, 540), True, "right"),  # Middle of the name of the district.
         ],
-        "old": ("לראשונה מתוארים חצי האי הלשון והאגן הדרומי, על יסוד סיור בשטח, ושמות ערביים כפי שלמד זאטצן ממלווהו. "
-                "המעברה (Die Furth), כף קוסטיגאן, כף מולינה וזיהוי מצדה הם אולי תוספות מ־1859. היום האגן הדרומי "
-                "יבש, ובמקומו בריכות האידוי של מפעלי ים המלח."),
+        "names": {"mazraa": "אל־מזרעה", "safi": "א־צאפי"},
+        "lake": [(160, 15), (162, 60), (168, 90), (180, 125), (188, 165), (200, 210), (205, 235), (228, 250), (240, 290),
+                 (255, 340), (290, 348), (300, 365), (310, 430), (318, 480), (330, 530), (345, 580), (360, 598), (410, 603),
+                 (455, 600), (468, 560), (478, 515), (490, 508), (515, 480), (545, 470), (565, 440), (550, 415), (515, 408),
+                 (495, 380), (480, 330), (470, 290), (475, 240), (500, 240), (497, 200), (500, 165), (515, 157), (530, 180),
+                 (535, 220), (560, 252), (590, 240), (598, 200), (600, 15)],
+        "lake_open": True,  # The sheet cuts the lake at its north edge: the outline stays open there.
+        "old_label": None, "now_label": "בריכות אידוי", "now_at": (-7, -39),
+        "extra": "ב־1806 היה האגן הדרומי מלא מים, ולכן קו החוף שונה גם בגלל נסיגת הים ולא רק בגלל השרטוט. ",
+        "story": [
+            (0, "לראשונה מציירים את הלשון", "זאטצן סייר בשטח ב־1806. במפה שלו מופיעים חצי האי הלשון והאגן הדרומי, עם שמות ערביים."),
+            (12, "מניחים את המפה על השטח", "המפה כמעט פונה לצפון: מספיק סיבוב קטן."),
+            (32, "המים של היום, מעל המפה הישנה", "במקום האגן הדרומי שצייר זאטצן יש היום בריכות אידוי."),
+            (52, "המקומות זזים למקומם האמיתי", "מצדה כמעט במקומה. אל־מזרעה וא־צאפי צוירו קרובות מדי זו לזו."),
+            (88, "מפה של מי שהיה שם", "צורת הים כבר דומה למציאות. חלק מהציונים, כמו מצדה, נוספו אולי רק ב־1859."),
+        ],
         "sources": [("כיתוב האיור: הלשון, האגן הדרומי, המעברה והתוספות של 1859", "fig-a07-07"),
                     ("זאטצן, השמות הערביים והמעברה על מיצר לינטש", "a07-p013"),
                     ("בריכות האידוי של מפעלי ים המלח באגן הדרומי", "a34-p038")],
@@ -220,27 +265,29 @@ def place_point(ref: tuple, osm: list[dict]) -> tuple[tuple[float, float], str]:
 class Similarity:
     """Pixel (x, y down) -> km (east, north) as one complex number: z_km = s * (x - iy) + t."""
 
-    def __init__(self, pixels: list[tuple[float, float]], kms: list[tuple[float, float]], turn: complex | None = None):
-        """Least squares on the places. With `turn` (a unit complex number, for a map that is not to scale) nothing is
-        fitted: today's map is turned by it and framed so that the real places fill the box of the drawn ones."""
+    def __init__(self, s: complex, t: complex):
+        self.s, self.t = s, t
+
+    @classmethod
+    def fit(cls, pixels: list[tuple[float, float]], kms: list[tuple[float, float]]) -> "Similarity":
+        """Least squares on the places."""
         if len(pixels) < 3:
             raise SystemExit("a similarity fit with residuals needs at least 3 places")
-        drawn = [complex(x, -y) for x, y in pixels]
-        if turn:
-            real = [complex(e, n) / turn for e, n in kms]
-            span = lambda zs: (max(z.real for z in zs) - min(z.real for z in zs), max(z.imag for z in zs) - min(z.imag for z in zs))
-            middle = lambda zs: complex((max(z.real for z in zs) + min(z.real for z in zs)) / 2,
-                                        (max(z.imag for z in zs) + min(z.imag for z in zs)) / 2)
-            (rw, rh), (dw, dh) = span(real), span(drawn)
-            self.s = max(rw / dw, rh / dh) * turn  # km per pixel: the larger ratio keeps every real place in the box.
-            self.t = turn * middle(real) - self.s * middle(drawn)
-            return
         rows, rhs = [], []
-        for w, (e, n) in zip(drawn, kms):
-            rows += [[w.real, -w.imag, 1, 0], [w.imag, w.real, 0, 1]]
+        for (x, y), (e, n) in zip(pixels, kms):
+            rows += [[x, y, 1, 0], [-y, x, 0, 1]]
             rhs += [e, n]
         a, b, c, d = np.linalg.lstsq(np.array(rows, float), np.array(rhs, float), rcond=None)[0]
-        self.s, self.t = complex(a, b), complex(c, d)
+        return cls(complex(a, b), complex(c, d))
+
+    @classmethod
+    def lay(cls, turn: complex, south_px: tuple[float, float], north_px: tuple[float, float],
+            south: tuple[float, float], north: tuple[float, float]) -> "Similarity":
+        """For a map that is not to scale: turned by `turn`, its lake as long as today's and centred on it."""
+        a, b = complex(south_px[0], -south_px[1]), complex(north_px[0], -north_px[1])
+        c, d = complex(*south), complex(*north)
+        s = abs(d - c) / abs(b - a) * turn
+        return cls(s, (c + d) / 2 - s * (a + b) / 2)
 
     def to_km(self, x: float, y: float) -> tuple[float, float]:
         z = self.s * complex(x, -y) + self.t
@@ -256,88 +303,86 @@ class Similarity:
         return math.degrees(math.atan2(z.real, z.imag)) % 360
 
 
-def project(points_lonlat, fit: Similarity, size: tuple[int, int], keep_whole: bool) -> list[list[list[float]]]:
-    """Lon/lat points as image pixels, thinned to 1 px steps. Rings (keep_whole) stay whole when any point is near the
-    frame; lines keep only their runs inside a frame padded by 10%."""
-    w, h = size
-    pad = 0.1 * max(w, h)
-    inside = lambda p: -pad <= p[0] <= w + pad and -pad <= p[1] <= h + pad
-    pixels = [fit.to_pixel(*km(lat, lon)) for lon, lat in points_lonlat]
-    runs = [pixels] if keep_whole and any(map(inside, pixels)) else []
-    if not keep_whole:
-        run: list = []
-        for p in pixels:
-            if inside(p):
-                run.append(p)
-            elif run:
-                runs.append(run)
-                run = []
-        runs.append(run)
-    out = []
-    for run in runs:
-        thin = [run[0]] if run else []
-        for p in run[1:]:
-            if math.dist(p, thin[-1]) >= 1:
-                thin.append(p)
-        if len(thin) >= 2:
-            out.append([[round(x, 1), round(y, 1)] for x, y in thin])
-    return out
+def thin(points: list[tuple[float, float]], step: float) -> list[list[float]]:
+    out = [points[0]]
+    for p in points[1:]:
+        if math.dist(p, out[-1]) >= step:
+            out.append(p)
+    return [[round(x, 1), round(y, 1)] for x, y in out]
 
 
-def north_words(north: float) -> str:
-    """Direction of north on the image (degrees clockwise from up) in words."""
-    turn = (north + 180) % 360 - 180
-    if abs(turn) < 5:
-        return "למעלה"
-    return f"\u2068{abs(turn):.0f}\u2069 מעלות {'ימינה' if turn > 0 else 'שמאלה'} מהכיוון למעלה"
-
-
-def fit_text(places: list[dict], loose: str | None, north: float) -> str:
+def fit_text(places: list[dict], loose: bool) -> str:
     if loose:  # No error numbers for a map that is not to scale.
-        return loose
+        return ("מפת פויטינגר אינה בקנה מידה, ולכן אין לה התאמה אמיתית: היא הונחה כך שהים המצויר יושב על הים של היום, "
+                "והקווים מראים סדר וכיוון, לא מרחק.")
     fitted = [p for p in places if p["fitted"]]
     rms = math.sqrt(sum(p["km"] ** 2 for p in fitted) / len(fitted))
     worst = max(fitted, key=lambda p: p["km"])
-    text = (f"לפי ההתאמה, הצפון פונה במפה {north_words(north)} (החץ במפה של היום). "
-            f"ההתאמה לפי {len(fitted)} מקומות: סטייה ממוצעת (RMS) ⁨{rms:.1f}⁩ ק\"מ, הגדולה ביותר "
-            f"⁨{worst['km']:.1f}⁩ ק\"מ ({worst['name']}).")
+    text = (f"ההנחה חושבה לפי {len(fitted)} מקומות. הסטייה הממוצעת (RMS) היא \u2068{rms:.1f}\u2069 ק\"מ, והגדולה ביותר "
+            f"\u2068{worst['km']:.1f}\u2069 ק\"מ ({worst['name']}).")
     for p in places:
         if not p["fitted"]:
-            text += f" {p['name']}, שלא נכלל בהתאמה, רחוק ⁨{p['km']:.0f}⁩ ק\"מ ממקומו במפה."
+            text += f" {p['name']} לא נכלל בחישוב, והוא רחוק \u2068{p['km']:.0f}\u2069 ק\"מ ממקומו."
     return text
 
 
-def build(figure: str, spec: dict, osm: list[dict], water: dict, coast: dict, osm_date: str) -> dict:
+def relief_of(frame: tuple[float, float, float, float], ground: np.ndarray, height: int) -> str:
+    """Today's relief of the frame, 1.8 pixels per drawing unit."""
+    west, east, south, north = frame
+    lon = lambda e: LON0 + e / km_per_degree_lon(LAT0)
+    lat = lambda n: LAT0 + n / KM_PER_DEG_LAT
+    ppd = DEM_PIXELS_PER_DEGREE[90]
+    r0, r1 = round((WIDE["north"] - lat(north)) * ppd), round((WIDE["north"] - lat(south)) * ppd)
+    c0, c1 = round((lon(west) - WIDE["west"]) * ppd), round((lon(east) - WIDE["west"]) * ppd)
+    if min(r0, c0) < 0 or r1 > ground.shape[0] or c1 > ground.shape[1]:
+        raise SystemExit(f"frame {frame} leaves the elevation model")
+    z = ground[r0:r1, c0:c1]
+    rgb = tinted(z, lat(south), lat(north), 1 / ppd, np.abs(z) < 0.01, exaggeration=3.0)
+    return webp(rgb, (round(WIDTH * 1.8), round(height * 1.8)), 66)
+
+
+def build(figure: str, spec: dict, osm: list[dict], water: dict, ground: np.ndarray, osm_date: str) -> dict:
     image = IMAGES / spec["image"]
     with Image.open(image) as im:
         size = im.size
+    west, east, south, north = spec["frame"]
+    unit = WIDTH / (east - west)
+    height = round((north - south) * unit)
+    at = lambda e, n: ((e - west) * unit, (north - n) * unit)
+    lonlat = lambda points: [at(*km(lat, lon)) for lon, lat in points]
+    sea = osm_rings(osm_element(osm, "relation", DEAD_SEA))
+
     real = {key: place_point(PLACES[key][1], osm) for key, *_ in spec["points"]}
-    fitted = [p for p in spec["points"] if p[3]]
-    fit = Similarity([p[2] for p in fitted], [km(*real[p[0]][0]) for p in fitted], spec.get("turn"))
+    loose = "lay" in spec
+    if loose:
+        kms = [km(lat, lon) for ring in sea for lon, lat in ring]
+        fit = Similarity.lay(spec["lay"]["turn"], *spec["lay"]["lake_px"], min(kms, key=lambda p: p[1]), max(kms, key=lambda p: p[1]))
+    else:
+        fitted = [p for p in spec["points"] if p[3]]
+        fit = Similarity.fit([p[2] for p in fitted], [km(*real[p[0]][0]) for p in fitted])
     places = []
-    for key, printed, (x, y), is_fitted in spec["points"]:
+    for key, printed, (x, y), is_fitted, side in spec["points"]:
         (lat, lon), url = real[key]
         e, n = km(lat, lon)
         fe, fn = fit.to_km(x, y)
-        tx, ty = fit.to_pixel(e, n)
-        places.append({"name": PLACES[key][0], "printed": printed, "map": [x, y], "true": [round(tx, 1), round(ty, 1)],
-                       "km": round(math.hypot(fe - e, fn - n), 2), "fitted": is_fitted, "source": url})
-    for p in places:
-        print(f"{figure} {p['printed']:<28} {'fit' if p['fitted'] else 'check'} {p['km']:6.2f} km")
-    rms = math.sqrt(sum(p["km"] ** 2 for p in places if p["fitted"]) / len(fitted))
-    north = fit.north_deg()
-    print(f"{figure}: RMS {rms:.2f} km, north {north:.0f} deg, {abs(fit.s):.4f} km/px")
-    loose = "loose" in spec
-    if loose:
-        for p in places:
-            p["km"] = None
+        places.append({"key": key, "name": spec.get("names", {}).get(key, PLACES[key][0]), "printed": printed, "side": side,
+                       "px": [x, y], "true": [round(v, 1) for v in at(e, n)], "km": None if loose else round(math.hypot(fe - e, fn - n), 2),
+                       "fitted": is_fitted, "source": url})
+        print(f"{figure} {printed:<28} {'fit' if is_fitted else 'check'} {math.hypot(fe - e, fn - n):6.2f} km")
+    turn = fit.north_deg()
+    rms = None if loose else math.sqrt(sum(p["km"] ** 2 for p in places if p["fitted"]) / sum(p["fitted"] for p in places))
+    print(f"{figure}: RMS {rms}, north {turn:.0f} deg, {abs(fit.s):.4f} km/px, view {WIDTH}x{height}")
     yarmouk, mouth = (km(*place_point(PLACES[k][1], osm)[0]) for k in ("yarmouk", "jordan_mouth"))
-    old_text = spec["old"].format(yarmouk_km=math.dist(yarmouk, mouth))
-    year = spec["year"]
+    apart = math.dist(yarmouk, mouth)
+    origin = (fit.t - complex(west, north)).conjugate() * unit
+    DATA.mkdir(exist_ok=True)
+    (DATA / f"old-map-{figure}.json").write_text(json.dumps({
+        "source": {**DEM_SOURCE, "label": "Copernicus DEM GLO-90", "notice": DEM_NOTICE[90]},
+        "points": {"relief": relief_of(spec["frame"], ground, height)}}, ensure_ascii=False) + "\n", encoding="utf-8")
     sources = [{"label": label, "element": element} for label, element in spec["sources"]]
     sources += [
-        {"label": "קו החוף ובריכות האידוי של היום: © OpenStreetMap contributors (ODbL)", "url": "https://www.openstreetmap.org/copyright"},
-        {"label": "חוף הים התיכון: Natural Earth", "url": "https://www.naturalearthdata.com/about/terms-of-use/"},
+        {"label": f"תבליט: {DEM_NOTICE[90]}", "url": DEM_SOURCE["url"]},
+        {"label": "קו החוף, הנהרות ובריכות האידוי של היום: © OpenStreetMap contributors (ODbL)", "url": "https://www.openstreetmap.org/copyright"},
         {"label": "מיקום המקומות: Wikidata ו־OpenStreetMap", "url": "https://www.wikidata.org/wiki/Wikidata:Licensing"},
     ]
     return {
@@ -345,23 +390,28 @@ def build(figure: str, spec: dict, osm: list[dict], water: dict, coast: dict, os
         "kind": "old-map",
         "title": spec["title"],
         "instruction": INSTRUCTION,
-        "schematic": SCHEMATIC,
-        # Start at 30: the handle sits fully inside the drawing (at 0 half of it is cut off and hard to grab).
-        "control": {"label": "המפה של היום", "min": 0, "max": 100, "step": 1, "start": 30, "unit": "%", "hint": 30},
-        "marks": [{"value": 0, "label": year}, {"value": 100, "label": "היום"}],
-        "legend": LEGEND,
-        "view": [0, 0, *size],
+        "schematic": COMMON.format(fit=fit_text(places, loose), extra=spec["extra"]),
+        "control": {"label": "מהמפה הישנה אל היום", "min": 0, "max": 100, "step": 1, "start": 0, "unit": "%", "hint": 25},
+        "marks": [{"value": 0, "label": spec["year"]}, {"value": 45, "label": "זו על זו"}, {"value": 100, "label": "היום"}],
+        "view": [0, 0, WIDTH, height],
         "image": f"book/OEBPS/images/{spec['image']}",
-        "fit": {"kind": "turned as the caption says, framed on the places" if loose else "similarity",
-                "rms_km": None if loose else round(rms, 2), "north_deg": round(north, 1),
-                "km_per_px": round(abs(fit.s), 5), "osm_date": osm_date},
+        "data": {"map": {"file": f"data/old-map-{figure}.json"}},
+        "fit": {"kind": "not to scale: turned, lake on lake" if loose else "similarity", "rms_km": rms and round(rms, 2),
+                "north_deg": round(turn, 1), "km_per_px": round(abs(fit.s), 5), "osm_date": osm_date},
+        # Scan pixel p (y down) -> drawing units: turn by `angle`, scale, then move to `origin`.
+        "sheet": {"size": list(size), "angle": round(-math.atan2(fit.s.imag, fit.s.real), 5), "scale": round(abs(fit.s) * unit, 5),
+                  "origin": [round(origin.real, 2), round(origin.imag, 2)]},
+        "lake": [list(p) for p in spec["lake"]],
+        "lake_open": spec.get("lake_open", False),
+        "old_label": spec["old_label"] and list(spec["old_label"]),
+        "now_at": [round(v, 1) for v in at(*spec["now_at"])],
+        "mover": spec["mover"],
         "places": places,
-        "sea": [r for ring in osm_rings(osm_element(osm, "relation", DEAD_SEA)) for r in project(ring, fit, size, True)],
-        "ponds": [r for e in water["ponds"] for ring in osm_rings(e) for r in project(ring, fit, size, True)],
-        "rivers": [r for e in water["jordan"] for r in project(osm_line(e), fit, size, False)],
-        "coast": [r for line in coast for r in project(line, fit, size, False)],
-        "labels": {"old": f"המפה של {year}", "now": "היום", "north": "צפון", "osm": "© OpenStreetMap"},
-        "texts": {"old": old_text, "fit": fit_text(places, spec.get("loose"), north)},
+        "sea": [thin(lonlat(ring), 0.6) for ring in sea],
+        "ponds": [thin(lonlat(ring), 0.6) for e in water["ponds"] for ring in osm_rings(e)],
+        "rivers": [thin(lonlat(osm_line(e)), 0.6) for e in water["jordan"] + (water["yarmouk"] if loose else [])],
+        "texts": {"old": "הים שציירו", "now": spec["now_label"]},
+        "story": [{"from": v, "title": title, "text": text.format(yarmouk_km=apart)} for v, title, text in spec["story"]],
         "sources": sources,
     }
 
@@ -373,18 +423,14 @@ def main() -> None:
     osm_date = json.loads((ROOT / "work" / "maps" / "osm" / "old-maps.json").read_text())["osm3s"]["timestamp_osm_base"]
     water = {"ponds": [e for e in raw if e.get("tags", {}).get("landuse") == "salt_pond"],
              "jordan": [e for e in raw if e["type"] == "way" and e["id"] != YARMOUK_END
-                        and e.get("tags", {}).get("waterway") == "river"]}
-    if not water["ponds"] or not water["jordan"]:
-        raise SystemExit("Overpass answer has no salt ponds or no Jordan River")
-    # The Mediterranean coast of the area (lon 34-35, lat 30.9-32.3); one feature can run far beyond it.
-    coast = [line for f in natural_earth("ne_10m_coastline.geojson")["features"]
-             for line in ([f["geometry"]["coordinates"]] if f["geometry"]["type"] == "LineString" else f["geometry"]["coordinates"])
-             if any(34 <= lon <= 35 and 30.9 <= lat <= 32.3 for lon, lat in line)]
-    if not coast:
-        raise SystemExit("no Natural Earth coastline near Gaza")
+                        and e.get("tags", {}).get("waterway") == "river"],
+             "yarmouk": overpass("yarmouk", YARMOUK_QUERY)}
+    if not all(water.values()):
+        raise SystemExit("an Overpass answer has no salt ponds, no Jordan or no Yarmouk")
+    ground = wide_heights()
     OUT.mkdir(parents=True, exist_ok=True)
     for figure, spec in MAPS.items():
-        data = build(figure, spec, raw, water, coast, osm_date)
+        data = build(figure, spec, raw, water, ground, osm_date)
         path = OUT / f"{figure}.json"
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"wrote {path.relative_to(ROOT)} ({path.stat().st_size} bytes)")

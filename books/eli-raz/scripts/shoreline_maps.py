@@ -17,7 +17,8 @@ Data:
   Acquired 2011-2015. The DEM shows the Dead Sea as one flat surface at -427 m, so it has no shore below that level.
 - Evaporation ponds (Dead Sea map only): OpenStreetMap ways and relations tagged landuse=salt_pond, via Overpass, ODbL
   (way 62324950, relation 6475754 on 2026-11-25). Inside the ponds the DEM shows dikes and pond surfaces, not the old
-  lake bed, so the flood grid keeps every pond cell dry; the page draws the ponds from their outlines.
+  lake bed. The flood grid gives these cells (and the dikes between them) the level of the sill of the Lynch Strait,
+  -399.6 m (Gertman and Hecht 2002): above it the southern basin was part of the lake, below it was cut off.
 - Kinneret (Lisan map only): the flat DEM surface around Wikidata Q126982 (32.818906, 35.590033), drawn as water.
 
 Limits:
@@ -40,14 +41,14 @@ from pathlib import Path
 
 import numpy as np
 from matplotlib.path import Path as PolyPath
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from map_common import DEM_NOTICE, DEM_PIXELS_PER_DEGREE, ROOT, dem, hillshade, overpass, osm_rings, relief
 
 DEM_SOURCE = {"label": "Copernicus DEM GLO-30", "url": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"}
 # Desert tints, darker than the salt and lighter than the water that the page draws on them.
 STOPS = [(-430, "#e6d2a8"), (-250, "#dfc391"), (0, "#d3b07a"), (500, "#c19866"), (1000, "#a87f52"), (1700, "#8c6843")]
-LAKE = "#5e9893"  # --xp-lake.
+LAKE = "#62b0b4"  # Kinneret and Mediterranean; still blue under the night tone of dark mode.
 DEM_LAKE = -427.0  # The flat Dead Sea surface of the DEM (checked in main()).
 
 
@@ -148,6 +149,7 @@ def check_lake(name: str, level: float) -> None:
 
 
 SEED = (31.55, 35.47)  # A point in the lake.
+SILL = -399.6
 
 
 def dead_sea() -> None:
@@ -159,7 +161,18 @@ def dead_sea() -> None:
     z = block_mean(dem(box["west"], box["east"], box["south"], box["north"], 30), f)
     rings = ponds()
     inside = pond_cells(rings, box, z.shape)
-    level = flood_levels(np.where(inside, np.inf, z), cell(*SEED, box, f))
+    # Close gaps up to about 1 km: the dikes and channels between the ponds.
+    closed = Image.fromarray(np.pad(inside, 12, mode="edge").astype(np.uint8) * 255)
+    closed = np.asarray(closed.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9)))[12:-12, 12:-12] > 0
+    level = flood_levels(np.where(closed, SILL, z), cell(*SEED, box, f))
+    level = np.where(closed, SILL, level)
+    # South of the ponds, drop dikes under 600 m wide: they would show as dashes in the water of 1930.
+    south = slice(round((box["north"] - 31.13) * DEM_PIXELS_PER_DEGREE[30] / f), None)
+    opened = level[south]
+    for pick in (np.min, np.max):
+        padded = np.pad(opened, 2, mode="edge")
+        opened = pick(np.lib.stride_tricks.sliding_window_view(padded, (5, 5)), axis=(2, 3))
+    level[south] = opened
     check_lake("dead-sea", float(level[cell(*SEED, box, f)]))
     wide = block_mean(dem(view["west"], view["east"], view["south"], view["north"], 30), 3)
     rgb = tinted(wide, view["south"], view["north"], 3 / DEM_PIXELS_PER_DEGREE[30])
@@ -185,6 +198,15 @@ FOCAL = 930.0  # In drawing units.
 SEA_TILE = (33, 34)  # Only Mediterranean: Copernicus has no file for it.
 
 
+WIDE = {"south": 30.0, "north": 34.0, "west": 34.0, "east": 37.0}
+
+
+def wide_heights() -> np.ndarray:
+    """GLO-90 heights of the box WIDE; the Mediterranean is 0."""
+    return np.vstack([np.hstack([np.zeros((1200, 1200), np.float32) if (lat, lon) == SEA_TILE else dem(lon, lon + 1, lat, lat + 1, 90)
+                                 for lon in (34, 35, 36)]) for lat in (33, 32, 31, 30)])
+
+
 def camera_axes() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     eye, at = np.array(CAMERA), np.array(LOOK_AT)
     forward = (at - eye) / np.linalg.norm(at - eye)
@@ -208,11 +230,9 @@ def lisan_point(lat: float, lon: float, metres: float) -> list[float]:
 
 def lisan() -> None:
     print("lisan")
-    area = {"south": 30.0, "north": 34.0, "west": 34.0, "east": 37.0}
-    rows = [np.hstack([np.zeros((1200, 1200), np.float32) if (lat, lon) == SEA_TILE else dem(lon, lon + 1, lat, lat + 1, 90)
-                       for lon in (34, 35, 36)]) for lat in (33, 32, 31, 30)]
+    area = WIDE
     # Cells of 180 m: about one pixel of the picture. Flood levels at 360 m, in the rift only.
-    ground = block_mean(np.vstack(rows), 2)
+    ground = block_mean(wide_heights(), 2)
     ppd = DEM_PIXELS_PER_DEGREE[90] // 2
     f, rift = 2, {"south": 30.6, "north": 33.0, "west": 35.15, "east": 35.75}
     r0, r1 = round((area["north"] - rift["north"]) * ppd), round((area["north"] - rift["south"]) * ppd)

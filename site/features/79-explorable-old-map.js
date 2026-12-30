@@ -1,192 +1,194 @@
-// An old map and today (chapter a07; data: books/eli-raz/scripts/old_maps.py). The printed map stays as printed.
-// Today's Dead Sea, salt ponds, lower Jordan and Mediterranean coast come in the frame of the printed image, through a
-// fitted similarity (turn, one scale, shift). The control is a swipe: left of the line today's map, right of it the old
-// map with today's Dead Sea shore dashed over it. Each named place has a ring where the old map puts it, a dot where it
-// really is, a line between them and the distance in km.
-// Drawing units are pixels of the printed image: the spec's "view" is [0, 0, width, height].
+// An old map laid over today's (chapter a07; data: books/eli-raz/scripts/old_maps.py). The frame is a relief map of
+// today, north up. The story of the control, 0 to 100:
+//   TURN   the scan, first upright as printed, turns and shrinks to its place on today's map (one turn, one scale);
+//   SHORE  today's shore appears as one line over the old map;
+//   MOVE   the old paper fades, and each place slides from where it was drawn (a ring) to where it is (a dot).
+// The outline of the drawn sea stays to the end, so the two seas can be compared.
+// Drawing units: spec.view is [0, 0, width, height] of today's map.
 explorableKit.kinds["old-map"] = (() => {
-const { number, clamp, shape, polyline } = explorableKit;
+const { number, clamp, ramp, polyline } = explorableKit;
+const TURN = [2, 30], SHORE = [28, 40], MOVE = [48, 90];
+const PAPER = [48, 78], INK = [58, 90]; // The paper goes first: for a while the old ink lies on today's ground.
 
-const images = new Map(); // URL -> Image; the printed figure's own <img> loads the same file.
-function oldImage(url) {
-  if (!images.has(url)) {
-    const img = new Image();
-    img.decoding = "async";
-    img.src = url;
-    images.set(url, img);
-  }
-  return images.get(url);
-}
-
-// Where the segment from a to b leaves the box [m, w - m] x [m, h - m]: b itself when it lies inside.
-function clipToBox([ax, ay], [bx, by], w, h, m) {
-  let t = 1;
-  const dx = bx - ax, dy = by - ay;
-  if (bx < m) t = Math.min(t, (m - ax) / dx);
-  if (bx > w - m) t = Math.min(t, (w - m - ax) / dx);
-  if (by < m) t = Math.min(t, (m - ay) / dy);
-  if (by > h - m) t = Math.min(t, (h - m - ay) / dy);
-  return { point: [ax + dx * t, ay + dy * t], inside: t === 1 };
-}
+const loadImage = (url) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = () => reject(new Error(`old-map: ${url} did not load`));
+  img.src = url;
+});
+const canvasOf = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+const faded = (ctx, alpha, draw) => { if (alpha <= 0) return; ctx.save(); ctx.globalAlpha = alpha; draw(); ctx.restore(); };
 
 function valueParts(value) {
   return { num: number(value), unit: "%", note: "" };
 }
 
 function create(spec, env) {
-  if (!Array.isArray(spec.view) || spec.view.length !== 4) throw new Error(`old-map ${spec.figure}: needs a view`);
   const [, , W, H] = spec.view;
-  const img = oldImage(spec.image);
-  const L = spec.labels;
-  const sea = spec.sea.map((r) => shape(r));
-  const ponds = spec.ponds.map((r) => shape(r));
-  const rivers = spec.rivers.map((r) => shape(r, false));
-  const coast = spec.coast.map((r) => shape(r, false));
-  const u = (px) => px * env.unit; // CSS pixels in drawing units.
-  const CREDIT = { size: 10, weight: 500, color: "--muted" };
-  const northArrow = () => ({ r: u(16), cx: u(26), cy: u(30) });
+  const [sw, sh] = spec.sheet.size;
+  const state = { img: null, relief: null, ink: null, failed: null };
+  Promise.all([loadImage(spec.image), loadImage(spec.data.map.points.relief)]).then(([img, relief]) => {
+    if (Math.abs(img.naturalWidth / img.naturalHeight - sw / sh) > 0.01) throw new Error(`old-map ${spec.figure}: ${spec.image} has another shape than the spec`);
+    // The ink alone: how much darker each pixel is than the paper, as the opacity of one colour (set in theme()).
+    const k = Math.min(1, 1100 / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k);
+    const c = canvasOf(w, h), x = c.getContext("2d", { willReadFrequently: true });
+    x.imageSmoothingQuality = "high";
+    x.drawImage(img, 0, 0, w, h);
+    const data = x.getImageData(0, 0, w, h), d = data.data, light = [];
+    for (let i = 0; i < d.length; i += 4 * 97) light.push(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11);
+    const paper = light.sort((a, b) => a - b)[Math.floor(light.length * 0.7)];
+    for (let i = 0; i < d.length; i += 4) d[i + 3] = 255 * clamp((paper - 14 - (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11)) / (paper * 0.6), 0, 1);
+    x.putImageData(data, 0, 0);
+    Object.assign(state, { img, relief, ink: c });
+  }).catch((err) => { state.failed = err; console.error(err); });
 
-  // Today's map in the frame of the old one: land, water, north and the credit.
-  function drawToday(c) {
-    c.fillStyle = env.color("--xp-land");
-    c.fillRect(0, 0, W, H);
-    // Salt ponds: pale water with a thin edge, apart from the open lake in both themes.
-    c.fillStyle = env.color("--xp-fresh");
-    c.strokeStyle = env.color("--xp-fresh-ink");
-    c.lineWidth = u(0.75);
-    for (const p of ponds) { c.fill(p); c.stroke(p); }
-    c.fillStyle = env.color("--xp-lake");
-    for (const p of sea) c.fill(p);
-    c.lineJoin = c.lineCap = "round";
-    c.strokeStyle = env.color("--xp-lake");
-    c.lineWidth = u(2);
-    for (const p of rivers) c.stroke(p);
-    c.strokeStyle = env.color("--xp-fresh-ink");
-    c.lineWidth = u(1.5);
-    for (const p of coast) c.stroke(p);
-    // North arrow, top left, with its name to the right of it: on the Peutinger map it points to the right.
-    const { r, cx, cy } = northArrow();
-    c.save();
-    c.translate(cx, cy);
-    c.rotate((spec.fit.north_deg * Math.PI) / 180);
-    c.fillStyle = env.color("--ink");
-    c.fill(shape([[0, -r], [r * 0.42, r * 0.55], [0, r * 0.25], [-r * 0.42, r * 0.55]]));
-    c.restore();
-    env.label(c, L.north, cx + r + u(6), cy + u(4), { align: "left", size: 11, weight: 700 });
-    env.label(c, L.osm, u(8), H - u(8), { align: "left", ...CREDIT });
+  // The scan in the colours of the theme: the sheet (paper, the drawn sea, ink) and the ink alone.
+  let sheets = null;
+  function theme() {
+    const key = ["--xp-sheet", "--xp-ink", "--xp-old-sea"].map((t) => env.color(t)).join();
+    if (sheets?.key === key) return sheets;
+    const { width: w, height: h } = state.ink;
+    const ink = canvasOf(w, h), a = ink.getContext("2d");
+    a.drawImage(state.ink, 0, 0);
+    a.globalCompositeOperation = "source-in";
+    a.fillStyle = env.color("--xp-ink");
+    a.fillRect(0, 0, w, h);
+    const sheet = canvasOf(w, h), b = sheet.getContext("2d");
+    b.fillStyle = env.color("--xp-sheet");
+    b.fillRect(0, 0, w, h);
+    b.save();
+    b.scale(w / sw, h / sh);
+    b.fillStyle = env.color("--xp-old-sea");
+    b.fill(lake);
+    b.restore();
+    b.drawImage(ink, 0, 0);
+    return (sheets = { key, ink, sheet });
   }
 
-  // Today's Dead Sea shore over the old map: dashed, on a paper halo so it reads on the ink of the scan.
+  const lake = polyline(new Path2D(), spec.lake, true), lakeShore = polyline(new Path2D(), spec.lake, !spec.lake_open); // In scan pixels.
+  const [sea, ponds] = [spec.sea, spec.ponds].map((rings) => { const p = new Path2D(); for (const r of rings) polyline(p, r, true); return p; });
+  const rivers = new Path2D();
+  for (const r of spec.rivers) polyline(rivers, r);
+
+  // Placement of the scan at a value: turn, scale and the drawing position of its middle.
+  const { angle, scale, origin } = spec.sheet;
+  const middle = [origin[0] + scale * (Math.cos(angle) * sw / 2 - Math.sin(angle) * sh / 2), origin[1] + scale * (Math.sin(angle) * sw / 2 + Math.cos(angle) * sh / 2)];
+  const upright = Math.min((W - 12) / sw, (H - 12) / sh);
+  function placement(value) {
+    const t = ramp(value, ...TURN);
+    return { a: angle * t, k: upright * (scale / upright) ** t, x: W / 2 + (middle[0] - W / 2) * t, y: H / 2 + (middle[1] - H / 2) * t };
+  }
+  const onSheet = ([px, py], { a, k, x, y }) => {
+    const dx = (px - sw / 2) * k, dy = (py - sh / 2) * k;
+    return [x + Math.cos(a) * dx - Math.sin(a) * dy, y + Math.sin(a) * dx + Math.cos(a) * dy];
+  };
+  const shown = spec.places.filter((p) => p.side);
+  const mover = shown.find((p) => p.key === spec.mover);
+  if (!mover) throw new Error(`old-map ${spec.figure}: mover ${spec.mover} is not a shown place`);
+  const position = (place, value) => {
+    const [x, y] = onSheet(place.px, placement(value)), t = ramp(value, ...MOVE);
+    return [x + (place.true[0] - x) * t, y + (place.true[1] - y) * t];
+  };
+  const path = Array.from({ length: 201 }, (_, i) => [i / 2, ...position(mover, i / 2)]); // For the drag.
+
+  function drawToday(c) {
+    c.imageSmoothingQuality = "high";
+    c.drawImage(state.relief, 0, 0, W, H);
+    c.globalCompositeOperation = "multiply";
+    c.fillStyle = env.color("--xp-map-tone");
+    c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = "source-over";
+    c.lineJoin = c.lineCap = "round";
+    c.strokeStyle = env.color("--xp-shallow"); c.lineWidth = 2; c.stroke(rivers);
+    c.fillStyle = env.color("--xp-pond"); c.fill(ponds);
+    c.strokeStyle = env.color("--xp-pond-edge"); c.lineWidth = 0.7; c.stroke(ponds);
+    c.fillStyle = env.color("--xp-deep"); c.fill(sea);
+    c.save(); // A lighter rim inside the shore.
+    c.clip(sea);
+    c.strokeStyle = env.color("--xp-shallow");
+    for (const [width, alpha] of [[14, 0.25], [8, 0.35], [4, 0.5]]) { c.globalAlpha = alpha; c.lineWidth = width; c.stroke(sea); }
+    c.restore();
+  }
   function drawShore(c) {
     c.lineJoin = "round";
-    for (const [width, color, dash] of [[5, "--paper", []], [2, "--accent", [7, 4]]]) {
-      c.setLineDash(dash.map(u));
-      c.lineWidth = u(width);
-      c.strokeStyle = env.color(color);
-      for (const ring of spec.sea) c.stroke(polyline(new Path2D(), ring, true));
+    for (const [token, width] of [["--xp-sheet", 5], ["--accent", 2.4]]) {
+      c.strokeStyle = env.color(token); c.lineWidth = width; c.stroke(sea);
     }
-    c.setLineDash([]);
+    c.lineWidth = 1.2; c.stroke(ponds);
   }
 
-  // Ring (printed place), line, dot (real place) and a label with the distance; over both sides of the swipe.
-  function drawPlaces(c) {
-    const m = u(14);
-    const marks = spec.places.map((place) => ({ place, ...clipToBox(place.map, place.true, W, H, m) }));
-    for (const { place, point: [tx, ty], inside } of marks) {
-      const [mx, my] = place.map;
-      c.lineWidth = u(4);
-      c.strokeStyle = env.color("--paper");
-      c.beginPath(); c.moveTo(mx, my); c.lineTo(tx, ty); c.stroke();
-      c.lineWidth = u(1.5);
-      c.strokeStyle = env.color("--accent");
-      c.setLineDash(place.fitted ? [] : [u(4), u(3)]);
-      c.stroke();
-      c.setLineDash([]);
-      for (const [width, color] of [[u(4.5), "--paper"], [u(2), "--accent"]]) {
-        c.lineWidth = width; c.strokeStyle = env.color(color);
-        c.beginPath(); c.arc(mx, my, u(6), 0, Math.PI * 2); c.stroke();
-      }
-      c.fillStyle = env.color("--accent");
-      if (inside) {
-        c.beginPath(); c.arc(tx, ty, u(4), 0, Math.PI * 2); c.fill();
-      } else { // The real place lies outside the frame: an arrow head at the edge points to it.
-        const a = Math.atan2(ty - my, tx - mx);
-        c.save(); c.translate(tx, ty); c.rotate(a);
-        c.fill(shape([[u(2), 0], [-u(9), -u(5.5)], [-u(9), u(5.5)]]));
-        c.restore();
-      }
+  let last = spec.control.start;
+  function draw(ctx, value) {
+    last = value;
+    const moment = spec.story.findLast((m) => m.from <= value) ?? spec.story[0];
+    const text = `${moment.title}\n${moment.text}`;
+    if (state.failed) throw state.failed;
+    if (!state.ink) {
+      env.wantsFrame = true; // Draw again next frame, until the images are in.
+      ctx.fillStyle = env.color("--xp-land");
+      ctx.fillRect(0, 0, W, H);
+      return text;
     }
-    // Labels next to the real places, without overlaps: each takes the first free spot around its dot (below, above,
-    // to the side), first with its distance, then without it. On a small screen a label that finds no spot is left
-    // out; the ring, the line and the dot stay. A map that is not to scale has no distances (km is null).
-    const NAME = { size: 12, weight: 700 }, KM = { size: 11, weight: 600, color: "--accent" };
-    const { r, cx, cy } = northArrow();
-    const taken = [
-      ...marks.flatMap(({ place: { map: [mx, my] }, point: [tx, ty] }) =>
-        [[mx - u(8), my - u(8), u(16), u(16)], [tx - u(5), ty - u(5), u(10), u(10)]]),
-      [cx - r, cy - r, 2 * r + u(40), 2 * r], // The north arrow and its name.
-      [0, H - u(22), env.textWidth(c, L.osm, CREDIT) + u(16), u(22)], // The credit.
-    ];
-    const free = ([x, y, w, h]) => x >= u(2) && y >= u(2) && x + w <= W - u(2) && y + h <= H - u(2)
-      && taken.every(([a, b, cw, ch]) => x >= a + cw || a >= x + w || y >= b + ch || b >= y + h);
-    for (const { place, point: [tx, ty] } of marks) {
-      const km = place.km === null ? "" : `${number(place.km, place.km < 10 ? 1 : 0)} ק"מ`;
-      const gap = u(4), h = u(15);
-      for (const withKm of km ? [true, false] : [false]) {
-        const wn = env.textWidth(c, place.name, NAME), wk = withKm ? env.textWidth(c, km, KM) + gap : 0, w = wn + wk;
-        const spots = [[tx - w / 2, ty + u(7)], [tx - w / 2, ty - u(7) - h], [tx + u(8), ty - h / 2], [tx - u(8) - w, ty - h / 2]];
-        const spot = spots.map(([x, y]) => [x, y, w, h]).find(free);
-        if (!spot) continue;
-        taken.push(spot);
-        const [x, y] = spot, base = y + h - u(4);
-        env.label(c, place.name, x + w, base, { ...NAME, align: "right" }); // Hebrew: the name on the right.
-        if (withKm) env.label(c, km, x, base, { ...KM, align: "left" });
-        break;
-      }
+    const at = placement(value), { ink, sheet } = theme(), view = [0, 0, W, H];
+    const paper = 1 - ramp(value, ...PAPER), inked = 1 - ramp(value, ...INK), moved = ramp(value, ...MOVE);
+    ctx.drawImage(env.layer("today", view, drawToday), 0, 0, W, H);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    const quiet = 1 - ramp(value, TURN[0], TURN[1]); // Before the turn the ground stays back.
+    faded(ctx, 0.75 * quiet, () => { ctx.fillStyle = env.color("--paper"); ctx.fillRect(0, 0, W, H); });
+    ctx.save();
+    ctx.translate(at.x, at.y); ctx.rotate(at.a); ctx.scale(at.k, at.k); ctx.translate(-sw / 2, -sh / 2);
+    ctx.imageSmoothingQuality = "high";
+    faded(ctx, paper * 0.25, () => { ctx.fillStyle = "#000"; const o = 3 / at.k; ctx.fillRect(-o, -o, sw + 2 * o, sh + 2 * o); });
+    faded(ctx, paper, () => ctx.drawImage(sheet, 0, 0, sw, sh));
+    if (paper < 1) {
+      faded(ctx, (1 - paper) * inked, () => ctx.drawImage(ink, 0, 0, sw, sh));
+      faded(ctx, (1 - paper) * 0.45, () => { ctx.fillStyle = env.color("--xp-old-sea"); ctx.fill(lake); });
+      faded(ctx, 1 - paper, () => { ctx.strokeStyle = env.color("--xp-ink"); ctx.lineWidth = 2 / at.k; ctx.lineJoin = "round"; ctx.setLineDash([7 / at.k, 5 / at.k]); ctx.stroke(lakeShore); });
     }
-  }
+    ctx.restore();
+    faded(ctx, ramp(value, ...SHORE), () => ctx.drawImage(env.layer("shore", view, drawShore), 0, 0, W, H));
 
-  let ready = false;
-  function draw(ctx, value, env) {
-    if (!ready) {
-      if (!img.complete || !img.naturalWidth) {
-        env.wantsFrame = true; // Draw again next frame, until the printed image is in.
-        ctx.fillStyle = env.color("--xp-land");
-        ctx.fillRect(0, 0, W, H);
-        return spec.texts.old;
-      }
-      if (Math.abs(img.naturalWidth / img.naturalHeight - W / H) > 0.01) {
-        throw new Error(`old-map ${spec.figure}: ${spec.image} is ${img.naturalWidth}x${img.naturalHeight}, the view ${W}x${H}`);
-      }
-      ready = true;
+    // Places: a ring where the old map has them, a line, and a dot that slides to the real place.
+    const named = ramp(value, 22, 34);
+    for (const place of shown) {
+      const [x, y] = position(place, value), [rx, ry] = onSheet(place.px, at);
+      faded(ctx, named, () => {
+        ctx.lineCap = "round";
+        for (const [token, line] of [["--paper", 5], ["--accent", 2.2]]) {
+          ctx.strokeStyle = env.color(token); ctx.lineWidth = line;
+          if (moved > 0) { ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(x, y); ctx.stroke(); }
+          ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (place === mover) return; // The drag handle is its dot.
+        ctx.fillStyle = env.color("--paper"); ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = env.color("--accent"); ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+      });
+      faded(ctx, named, () => {
+        const look = { size: 13.5, weight: 700 }, gap = place === mover ? 19 : 11, w = env.textWidth(ctx, place.name, look);
+        const at = { left: x - gap - w, right: x + gap, below: x - w / 2 }[place.side]; // Kept inside the frame.
+        env.label(ctx, place.name, clamp(at, 5, W - 5 - w), y + (place.side === "below" ? gap + 14 : 5), { ...look, align: "left" });
+      });
     }
-    const x = (W * value) / 100;
-    const view = [0, 0, W, H];
-    ctx.save();
-    ctx.beginPath(); ctx.rect(x, 0, W - x, H); ctx.clip();
-    ctx.drawImage(img, 0, 0, W, H);
-    ctx.drawImage(env.layer("old-map-shore", view, drawShore), 0, 0, W, H);
+    const end = ramp(value, 74, 88);
+    faded(ctx, end, () => env.label(ctx, spec.texts.now, ...spec.now_at, { size: 13, weight: 800, color: "--xp-on-water", halo: "--xp-deep" }));
+    if (spec.old_label) faded(ctx, end, () => env.label(ctx, spec.texts.old, ...onSheet(spec.old_label, at), { size: 14, weight: 700 }));
     ctx.restore();
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, 0, x, H); ctx.clip();
-    ctx.drawImage(env.layer("old-map-today", view, drawToday), 0, 0, W, H);
-    ctx.restore();
-    ctx.drawImage(env.layer("old-map-places", view, drawPlaces), 0, 0, W, H);
-    // The swipe line, with the name of each side next to it when there is room.
-    ctx.fillStyle = env.color("--paper");
-    ctx.fillRect(x - u(2.5), 0, u(5), H);
-    ctx.fillStyle = env.color("--ink");
-    ctx.fillRect(x - u(1), 0, u(2), H);
-    const gap = u(10), top = u(18);
-    if (x > u(70)) env.label(ctx, L.now, x - gap, top, { align: "right", size: 12, weight: 700 });
-    if (W - x > u(110)) env.label(ctx, L.old, x + gap, top, { align: "left", size: 12, weight: 700 });
-    return value < 50 ? spec.texts.old : spec.texts.fit;
+    return text;
   }
 
   return {
     draw,
-    handle: (value) => [(W * value) / 100, H / 2],
-    drag: (point) => clamp((point.x / W) * 100, 0, 100),
+    handle: (value) => position(mover, value),
+    // The nearest point of the handle's own path, with a pull towards the last value where the path comes back.
+    drag({ x, y }) {
+      let best = last, least = Infinity;
+      for (const [v, px, py] of path) {
+        const d = Math.hypot(x - px, y - py) + Math.abs(v - last) * 0.15;
+        if (d < least) { least = d; best = v; }
+      }
+      return best;
+    },
   };
 }
 

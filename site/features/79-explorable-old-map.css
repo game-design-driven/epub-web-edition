@@ -1,7 +1,5 @@
-/* An old map and today (79-explorable-old-map.js). The swipe moves sideways: the grip arrows point left and right. */
-.explorable[data-kind="old-map"] .xp-grip svg { transform: rotate(90deg); }
-.explorable[data-kind="old-map"] .xp-handle { cursor: ew-resize; }
-.xp-swatch-old-map-ponds { background: var(--xp-fresh); box-shadow: inset 0 0 0 1px var(--xp-fresh-ink); }
-.xp-swatch-old-map-shore { background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 9px) center / 100% 2px no-repeat; box-shadow: none; }
-.xp-swatch-old-map-place { width: 0.8rem; border-radius: 50%; border: 2px solid var(--accent); box-shadow: none; }
-.xp-swatch-old-map-real { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent); box-shadow: none; }
+/* An old map laid over today's (79-explorable-old-map.js): the paper and ink of the scan and the tint of its sea.
+   The ground of today uses the tokens of 76-explorable-shoreline.css. */
+:root { --xp-sheet: #f4ead3; --xp-ink: #2a2018; --xp-old-sea: rgb(63 134 140 / 0.42); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --xp-sheet: #3a332a; --xp-ink: #f0e4cc; --xp-old-sea: rgb(80 160 168 / 0.38); } }
+:root[data-theme="dark"] { --xp-sheet: #3a332a; --xp-ink: #f0e4cc; --xp-old-sea: rgb(80 160 168 / 0.38); }
