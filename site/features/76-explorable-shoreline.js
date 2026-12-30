@@ -25,7 +25,7 @@ function hexRgb(color) {
   return rgb;
 }
 
-// Distance of each wet cell from the shore of the widest lake, in cells (two passes), 0..1 up to `reach` cells.
+// Distance of each wet cell from the shore of the widest lake (two passes), as 0..64 up to `reach` cells.
 function depthTone(codes, cols, rows, widest, reach) {
   const d = new Float32Array(codes.length);
   const at = (r, c) => (r < 0 || c < 0 || r >= rows || c >= cols ? reach : d[r * cols + c]);
@@ -37,7 +37,7 @@ function depthTone(codes, cols, rows, widest, reach) {
     const i = r * cols + c;
     d[i] = Math.min(d[i], at(r + 1, c) + 1, at(r, c + 1) + 1, at(r + 1, c + 1) + 1.4, at(r + 1, c - 1) + 1.4);
   }
-  return d.map((v) => Math.min(1, v / reach));
+  return Uint8Array.from(d, (v) => Math.round(64 * Math.min(1, v / reach)));
 }
 
 // The map. config: box [x, y, w, h] of the flood grid in drawing units, height of the map, widest: the highest level
@@ -65,28 +65,24 @@ function makeMap(map, env, { box, height, widest, bed, reach }) {
     Object.assign(state, { wet: Uint32Array.from(wet), quads: Uint32Array.from(quads), tone: depthTone(codes, cols, rows, widestCode, reach), codes, relief: img });
   }).catch((err) => { state.failed = err; console.error(err); });
 
-  // Marching squares over cell centres: the line between cells inside (flood code <= t) and outside.
+  // Marching squares over cell centres: the line between cells inside (flood code <= t) and outside. For fixed shores
+  // only, drawn once into a layer.
   const SEGMENTS = [[], [3, 2], [2, 1], [3, 1], [0, 1], [3, 0, 2, 1], [0, 2], [3, 0], [3, 0], [0, 2], [0, 1, 3, 2], [0, 1], [3, 1], [2, 1], [3, 2], []];
   const EDGE = [[1, 0.5], [1.5, 1], [1, 1.5], [0.5, 1]]; // Top, right, bottom, left of a block, in cells.
-  const paths = new Map();
   function shore(t) {
-    if (!paths.has(t)) {
-      if (paths.size > 60) paths.clear();
-      const p = new Path2D(), sx = w / cols, sy = h / rows, { codes } = state;
-      for (const i of state.quads) {
-        const k = (codes[i] <= t) * 8 + (codes[i + 1] <= t) * 4 + (codes[i + cols + 1] <= t) * 2 + (codes[i + cols] <= t);
-        const s = SEGMENTS[k];
-        if (!s.length) continue;
-        const c = i % cols, r = (i - c) / cols;
-        for (let j = 0; j < s.length; j += 2) {
-          const [ax, ay] = EDGE[s[j]], [bx, by] = EDGE[s[j + 1]];
-          p.moveTo(x0 + (c + ax) * sx, y0 + (r + ay) * sy);
-          p.lineTo(x0 + (c + bx) * sx, y0 + (r + by) * sy);
-        }
+    const p = new Path2D(), sx = w / cols, sy = h / rows, { codes } = state;
+    for (const i of state.quads) {
+      const k = (codes[i] <= t) * 8 + (codes[i + 1] <= t) * 4 + (codes[i + cols + 1] <= t) * 2 + (codes[i + cols] <= t);
+      const s = SEGMENTS[k];
+      if (!s.length) continue;
+      const c = i % cols, r = (i - c) / cols;
+      for (let j = 0; j < s.length; j += 2) {
+        const [ax, ay] = EDGE[s[j]], [bx, by] = EDGE[s[j + 1]];
+        p.moveTo(x0 + (c + ax) * sx, y0 + (r + ay) * sy);
+        p.lineTo(x0 + (c + bx) * sx, y0 + (r + by) * sy);
       }
-      paths.set(t, p);
     }
-    return paths.get(t);
+    return p;
   }
 
   const mask = document.createElement("canvas");
@@ -94,25 +90,27 @@ function makeMap(map, env, { box, height, widest, bed, reach }) {
   mask.height = rows;
   const maskCtx = mask.getContext("2d");
   const pixels = maskCtx.createImageData(cols, rows);
+  const cells = new Uint32Array(pixels.data.buffer), quad = new Uint8ClampedArray(4), quadPixel = new Uint32Array(quad.buffer);
   let drawn = "";
-  function paint(t, left) {
-    const colors = ["--xp-shallow", "--xp-deep", ...bed].map((token) => env.color(token));
-    const key = `${t}|${left}|${colors}`;
+  function paint(t, left, foam) {
+    const colors = ["--xp-shallow", "--xp-deep", "--xp-foam", ...bed].map((token) => env.color(token));
+    const key = `${t}|${left}|${foam}|${colors}`;
     if (key === drawn) return;
     drawn = key;
-    const [shallow, deep, fresh, old] = colors.map(hexRgb);
-    const d = pixels.data, { codes, wet, tone } = state, span = Math.max(1, left - t);
-    for (const i of wet) {
-      const v = codes[i], j = i * 4;
-      if (v <= t) {
-        const k = tone[i];
-        d[j] = shallow[0] + (deep[0] - shallow[0]) * k; d[j + 1] = shallow[1] + (deep[1] - shallow[1]) * k; d[j + 2] = shallow[2] + (deep[2] - shallow[2]) * k;
-        d[j + 3] = 255;
-      } else if (v <= left) {
-        const k = Math.min(1, (v - t) / span);
-        d[j] = fresh[0] + (old[0] - fresh[0]) * k; d[j + 1] = fresh[1] + (old[1] - fresh[1]) * k; d[j + 2] = fresh[2] + (old[2] - fresh[2]) * k;
-        d[j + 3] = 235;
-      } else d[j + 3] = 0;
+    // Every colour a cell can take, as one 32-bit pixel: a frame only looks them up.
+    const [shallow, deep, white, fresh, old] = colors.map(hexRgb);
+    const mix = (p, q, k) => p.map((v, n) => v + (q[n] - v) * k);
+    const pack = ([r, g, b], alpha) => { quad.set([r, g, b, alpha]); return quadPixel[0]; };
+    const water = Array.from({ length: 65 }, (_, k) => mix(shallow, deep, k / 64));
+    const plain = Uint32Array.from(water, (c) => pack(c, 255)), shoreline = Uint32Array.from(water, (c) => pack(mix(c, white, foam), 255));
+    const ground = Uint32Array.from({ length: 256 }, (_, v) => (v > left ? 0 : pack(mix(fresh, old, clamp((v - t) / Math.max(1, left - t), 0, 1)), 235)));
+    const { codes, wet, tone } = state;
+    for (let n = 0; n < wet.length; n++) {
+      const i = wet[n], v = codes[i];
+      if (v > t) { cells[i] = ground[v]; continue; }
+      // The shore: a water cell next to ground, painted in the grid. A stroked path of the whole shore costs far more.
+      const edge = codes[i - 1] > t || codes[i + 1] > t || codes[i - cols] > t || codes[i + cols] > t;
+      cells[i] = (edge ? shoreline : plain)[tone[i]];
     }
     maskCtx.putImageData(pixels, 0, 0);
   }
@@ -139,10 +137,10 @@ function makeMap(map, env, { box, height, widest, bed, reach }) {
       return state.codes !== null;
     },
     // Water at code t; ground up to code `left` that the lake has left.
-    water(ctx, t, left) {
-      paint(t, left);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
+    // foam: how white the shore line is, 0 to 1.
+    water(ctx, t, left, foam = 1) {
+      paint(t, left, Math.round(foam * 8) / 8);
+      ctx.imageSmoothingQuality = "low"; // Enlarged, never shrunk: a better filter costs time and shows no difference.
       ctx.drawImage(mask, x0, y0, w, h);
     },
   };
@@ -228,18 +226,16 @@ explorableKit.kinds["dead-sea"] = {
           ctx.save();
           ctx.beginPath(); ctx.rect(0, 0, W, DS_H); ctx.clip();
           const dry = pondsAt(year);
-          ctx.lineJoin = "round";
-          lake.water(ctx, code, first);
-          if (dry > 0) faded(ctx, dry, () => {
-            ctx.fillStyle = env.color("--xp-pond"); ctx.fill(ponds);
-            ctx.strokeStyle = env.color("--xp-pond-edge"); ctx.lineWidth = 0.8; ctx.stroke(ponds);
-          });
-          ctx.strokeStyle = env.color("--xp-then"); ctx.lineWidth = 1.4;
-          faded(ctx, ramp(year, spec.control.min + 4, 1955), () => ctx.stroke(lake.shore(first)));
           // Below the level of the elevation model the drawn shore stops: its white line fades, and a label says that the sea goes on.
           const beyond = ramp(level, map.dem_lake, map.dem_lake - 3);
-          ctx.strokeStyle = env.color("--xp-foam"); ctx.lineWidth = 1.6; ctx.lineCap = "round";
-          faded(ctx, 1 - beyond, () => ctx.stroke(lake.shore(code)));
+          lake.water(ctx, code, first, 1 - beyond);
+          faded(ctx, dry, () => ctx.drawImage(env.layer("ds-ponds", [0, 0, W, DS_H], (c) => {
+            c.fillStyle = env.color("--xp-pond"); c.fill(ponds);
+            c.strokeStyle = env.color("--xp-pond-edge"); c.lineWidth = 0.8; c.lineJoin = "round"; c.stroke(ponds);
+          }), 0, 0, W, DS_H));
+          faded(ctx, ramp(year, spec.control.min + 4, 1955), () => ctx.drawImage(env.layer("ds-then", [0, 0, W, DS_H], (c) => {
+            c.strokeStyle = env.color("--xp-then"); c.lineWidth = 1.4; c.lineCap = "round"; c.stroke(lake.shore(first));
+          }), 0, 0, W, DS_H));
           const n = interpolate(sinkholes, Math.min(year, lastCount));
           const shown = ramp(year, 1984, 1992);
           ctx.drawImage(env.layer("ds-labels", [0, 0, W, DS_H], (c) => {
@@ -251,8 +247,9 @@ explorableKit.kinds["dead-sea"] = {
           faded(ctx, dry, () => env.label(ctx, t.ponds, ...place.south, { size: 13, weight: 700 }));
           faded(ctx, beyond, () => env.label(ctx, t.beyond, ...place.beyond, { size: 13, weight: 700, color: "--xp-on-water", halo: null }));
           faded(ctx, shown, () => {
-            const [x, y] = place.count, size = 22 + 12 * ramp(n, 0, 6000);
-            env.label(ctx, number(Math.round(n / 10) * 10), x, y, { size, weight: 800, color: "--accent" });
+            const [x, y] = place.count, look = { size: 32, weight: 800, color: "--accent" };
+            const text = number(Math.round(n / 10) * 10);
+            env.figures(ctx, text, x + env.textWidth(ctx, text.replace(/\d/g, "0"), look) / 2, y, look);
             env.label(ctx, year > lastCount ? t.count_end : t.count, x, y + 18, { size: 13, weight: 700 });
           });
           ctx.restore();
@@ -305,8 +302,6 @@ explorableKit.kinds.lisan = {
           ctx.save();
           ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
           lake.water(ctx, code, after ? lake.code(peak) : 0); // After the peak the lake leaves pale marl behind.
-          ctx.strokeStyle = env.color("--xp-foam"); ctx.lineWidth = 1.3; ctx.lineCap = "round";
-          ctx.stroke(lake.shore(code));
           ctx.drawImage(env.layer("lisan-labels", [0, 0, W, H], (c) => {
             c.strokeStyle = env.color("--xp-pond"); c.lineWidth = 1.2; c.lineCap = "round";
             c.stroke(lake.shore(lake.lakeCode));

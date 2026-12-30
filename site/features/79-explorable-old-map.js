@@ -135,18 +135,24 @@ function create(spec, env) {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     const quiet = 1 - ramp(value, TURN[0], TURN[1]); // Before the turn the ground stays back.
-    faded(ctx, 0.75 * quiet, () => { ctx.fillStyle = env.color("--paper"); ctx.fillRect(0, 0, W, H); });
-    ctx.save();
-    ctx.translate(at.x, at.y); ctx.rotate(at.a); ctx.scale(at.k, at.k); ctx.translate(-sw / 2, -sh / 2);
-    ctx.imageSmoothingQuality = "high";
-    faded(ctx, paper * 0.25, () => { ctx.fillStyle = "#000"; const o = 3 / at.k; ctx.fillRect(-o, -o, sw + 2 * o, sh + 2 * o); });
-    faded(ctx, paper, () => ctx.drawImage(sheet, 0, 0, sw, sh));
-    if (paper < 1) {
-      faded(ctx, (1 - paper) * inked, () => ctx.drawImage(ink, 0, 0, sw, sh));
-      faded(ctx, (1 - paper) * 0.45, () => { ctx.fillStyle = env.color("--xp-old-sea"); ctx.fill(lake); });
-      faded(ctx, 1 - paper, () => { ctx.strokeStyle = env.color("--xp-ink"); ctx.lineWidth = 2 / at.k; ctx.lineJoin = "round"; ctx.setLineDash([7 / at.k, 5 / at.k]); ctx.stroke(lakeShore); });
+    if (quiet > 0) faded(ctx, 0.75 * quiet, () => { ctx.fillStyle = env.color("--paper"); ctx.fillRect(0, 0, W, H); });
+    // Once the sheet lies in its place it no longer moves: the frame copies ready layers.
+    const lay = (c, paint) => { c.save(); c.translate(at.x, at.y); c.rotate(at.a); c.scale(at.k, at.k); c.translate(-sw / 2, -sh / 2); paint(c); c.restore(); };
+    const paintSheet = (c) => {
+      const o = 3 / at.k;
+      c.fillStyle = "rgb(0 0 0 / 0.25)"; c.fillRect(-o, -o, sw + 2 * o, sh + 2 * o);
+      c.drawImage(sheet, 0, 0, sw, sh);
+    };
+    const still = (key, alpha, paint) => faded(ctx, alpha, () => ctx.drawImage(env.layer(key, view, (c) => { c.imageSmoothingQuality = "high"; lay(c, paint); }), 0, 0, W, H));
+    if (value < TURN[1]) lay(ctx, paintSheet);
+    else {
+      still("laid-sheet", paper, paintSheet);
+      still("laid-ink", (1 - paper) * inked, (c) => c.drawImage(ink, 0, 0, sw, sh));
+      still("laid-sea", 1 - paper, (c) => {
+        c.globalAlpha = 0.45; c.fillStyle = env.color("--xp-old-sea"); c.fill(lake);
+        c.globalAlpha = 1; c.strokeStyle = env.color("--xp-ink"); c.lineWidth = 2 / at.k; c.lineJoin = "round"; c.setLineDash([7 / at.k, 5 / at.k]); c.stroke(lakeShore);
+      });
     }
-    ctx.restore();
     faded(ctx, ramp(value, ...SHORE), () => ctx.drawImage(env.layer("shore", view, drawShore), 0, 0, W, H));
 
     // Places: a ring where the old map has them, a line, and a dot that slides to the real place.
