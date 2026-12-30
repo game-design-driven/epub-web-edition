@@ -202,8 +202,11 @@ function create(spec) {
       const from = x + a * w, to = x + b * w, cx = (from + to) / 2, cy = (ground(cx) + size.roof) / 2;
       const q = ramp(p, 0.08 * i, 0.84 + 0.08 * i) ** 1.4;
       ctx.save();
-      ctx.translate(cx, cy + (drop + more) * q);
+      // The loose ground crumbles as it falls: each block loses height, and its foot still lands on the floor.
+      const squash = 1 - 0.58 * ramp(p, 0.3, 0.95);
+      ctx.translate(cx, cy + (drop + more) * q + ((1 - squash) * (size.roof - ground(cx))) / 2);
       ctx.rotate(turn * q);
+      ctx.scale(1, squash);
       ctx.translate(-cx, -cy);
       ctx.fillStyle = env.color("--xp-sink-land");
       ctx.fill(shape([[from, ground(from)], [to, ground(to)], [to - 1, cy + 4], [to, size.roof - 4], [cx + 2, size.roof], [from, size.roof - 3], [from + 1, cy - 3]]));
@@ -215,7 +218,7 @@ function create(spec) {
       ctx.strokeStyle = env.color("--xp-sink-edge");
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(from, ground(from)); ctx.lineTo(to, ground(to)); ctx.stroke();
-      if (hole === HOLES[0] && i === 1) { ctx.translate(cx, ground(cx)); ctx.rotate(0.3 * q); parasol(ctx, env); }
+      if (hole === HOLES[0] && i === 1) { ctx.translate(cx, ground(cx)); ctx.scale(1, 1 / squash); ctx.rotate(0.3 * q); parasol(ctx, env); }
       ctx.restore();
     });
     // Loose ground heaps up around the feet of the blocks.
@@ -224,8 +227,8 @@ function create(spec) {
       ctx.fillStyle = env.color("--xp-sink-land-deep");
       ctx.beginPath();
       ctx.moveTo(x - wide, foot - 9);
-      ctx.quadraticCurveTo(x - wide * 0.5, foot - 46 * heap - 4, x - 2, foot - 24 * heap - 2);
-      ctx.quadraticCurveTo(x + wide * 0.5, foot - 44 * heap, x + wide, foot - 2);
+      ctx.bezierCurveTo(x - wide * 0.55, foot - 22 * heap - 6, x - wide * 0.35, foot - 40 * heap, x + 2, foot - 38 * heap);
+      ctx.bezierCurveTo(x + wide * 0.4, foot - 36 * heap, x + wide * 0.6, foot - 14 * heap, x + wide, foot - 2);
       ctx.quadraticCurveTo(x + wide * 0.4, foot + 3, x, foot + 1);
       ctx.quadraticCurveTo(x - wide * 0.6, foot + 1, x - wide, foot - 9);
       ctx.fill();

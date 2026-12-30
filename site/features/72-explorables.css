@@ -149,7 +149,7 @@
   .xp-tall > * { grid-column: 1 / -1; }
   .xp-tall > :is(.xp-head, .xp-readout) { grid-column: 1; }
   .xp-tall > .xp-head { grid-row: 1; }
-  .xp-tall > .xp-readout { grid-row: 2; min-height: 6.4em; font-size: 1.0625rem; }
+  .xp-tall > .xp-readout { grid-row: 2; min-height: 8em; font-size: 1.0625rem; }
   .xp-tall > .xp-stage { grid-column: 2; grid-row: 1 / 3; align-self: start; margin-block: calc(-1 * var(--xp-pad)) 0; margin-inline: 0 calc(-1 * var(--xp-pad)); }
   .xp-tall .xp-headline { min-height: 3.75em; }
 }
