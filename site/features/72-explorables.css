@@ -143,13 +143,15 @@
 .xp-play:not(.playing) .xp-icon-pause, .xp-play.playing .xp-icon-play { display: none; }
 .xp-readout { font-variant-numeric: tabular-nums; margin: 0.4rem 0 0; font-size: 1rem; line-height: 1.6; color: var(--ink); min-height: 6.4em; }
 @media (min-width: 40rem) { .xp-readout { min-height: 3.2em; } }
-/* A tall drawing (vh > 0.9 vw) on a wide screen: the picture fills one side, the words and the control the other. */
+/* A tall drawing (vh > 0.85 vw) on a wide screen: the words stand beside the picture, the control runs under both. */
 @media (min-width: 48rem) {
-  .xp-tall { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto auto auto 1fr; column-gap: calc(var(--xp-pad) * 1.2); }
-  .xp-tall > :not(.xp-stage) { grid-column: 1; }
-  .xp-tall > .xp-stage { grid-column: 2; grid-row: 1 / -1; align-self: start; margin-block: calc(-1 * var(--xp-pad)); margin-inline: 0 calc(-1 * var(--xp-pad)); }
+  .xp-tall { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: auto 1fr; column-gap: calc(var(--xp-pad) * 1.2); }
+  .xp-tall > * { grid-column: 1 / -1; }
+  .xp-tall > :is(.xp-head, .xp-readout) { grid-column: 1; }
+  .xp-tall > .xp-head { grid-row: 1; }
+  .xp-tall > .xp-readout { grid-row: 2; min-height: 6.4em; font-size: 1.0625rem; }
+  .xp-tall > .xp-stage { grid-column: 2; grid-row: 1 / 3; align-self: start; margin-block: calc(-1 * var(--xp-pad)) 0; margin-inline: 0 calc(-1 * var(--xp-pad)); }
   .xp-tall .xp-headline { min-height: 3.75em; }
-  .xp-tall .xp-readout { min-height: 9.6em; }
 }
 /* What is simplified, and the sources: one line until the reader opens it. */
 .xp-about { margin-top: 0.75rem; border-top: 1px solid var(--rule); font-size: 0.8125rem; line-height: 1.6; color: var(--muted); }

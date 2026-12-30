@@ -272,7 +272,7 @@ async function setUp(figure, box) {
     li.append(el("span", `xp-swatch xp-swatch-${item.swatch}`), item.label);
     legend.append(li);
   }
-  box.classList.toggle("xp-tall", vh > 0.9 * vw);
+  box.classList.toggle("xp-tall", vh > 0.85 * vw);
   box.prepend(head, stage, ...(legend.childElementCount ? [legend] : []), controls, readout, live);
   box.hidden = false;
 

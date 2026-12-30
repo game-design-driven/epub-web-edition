@@ -1,0 +1,18 @@
+/* The transform fault (74-explorable-transform.js): two blocks of clearly different rock, and water between them. */
+:root {
+  --xp-plate-a: #ecca92; --xp-plate-a-deep: #dbb173; --xp-plate-b: #cf8d5c; --xp-plate-b-deep: #b87244;
+  --xp-plate-line: rgb(70 35 10 / 0.2); --xp-plate-ink: #2a190c; --xp-silt: #f6ead2;
+  --xp-basin: #0f5f6c; --xp-basin-light: #2592a0; --xp-copper: #2fa57b; --xp-copper-edge: #0f5c42;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --xp-plate-a: #6f5836; --xp-plate-a-deep: #5a4628; --xp-plate-b: #7f4a2c; --xp-plate-b-deep: #683a20;
+    --xp-plate-line: rgb(255 230 200 / 0.16); --xp-plate-ink: #fff1dc; --xp-silt: #a8946e;
+    --xp-basin: #0d4a55; --xp-basin-light: #1d7d8a; --xp-copper: #35b088; --xp-copper-edge: #a5ecd0;
+  }
+}
+:root[data-theme="dark"] {
+  --xp-plate-a: #6f5836; --xp-plate-a-deep: #5a4628; --xp-plate-b: #7f4a2c; --xp-plate-b-deep: #683a20;
+  --xp-plate-line: rgb(255 230 200 / 0.16); --xp-plate-ink: #fff1dc; --xp-silt: #a8946e;
+  --xp-basin: #0d4a55; --xp-basin-light: #1d7d8a; --xp-copper: #35b088; --xp-copper-edge: #a5ecd0;
+}
