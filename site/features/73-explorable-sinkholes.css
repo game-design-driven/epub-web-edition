@@ -1,0 +1,28 @@
+/* The sinkhole section (73-explorable-sinkholes.js): dark salt water, light fresh water, white salt, black holes.
+   The drawing reads the tokens from a canvas, so each is a plain colour. */
+:root {
+  --xp-sink-sky-top: #f7f2e8; --xp-sink-sky: #ecdfc8;
+  --xp-sink-land: #dcb67c; --xp-sink-land-deep: #b98d55; --xp-sink-edge: #6f4c28; --xp-sink-bed: rgb(95 62 28 / 0.28); --xp-sink-grain: rgb(20 50 50 / 0.13);
+  --xp-sink-fresh: #a5dbe2; --xp-sink-fresh-ink: #0f5560; --xp-sink-flow: #ffffff;
+  --xp-sink-brine: #2d625c; --xp-sink-lake: #2f7f78; --xp-sink-lake-deep: #0e4840; --xp-sink-shine: #bfe5df; --xp-sink-on-dark: #ffffff;
+  --xp-sink-salt: #ffffff; --xp-sink-salt-shade: #e9e4da; --xp-sink-salt-line: rgb(80 95 95 / 0.22); --xp-sink-salt-ink: #26221d;
+  --xp-sink-wall: #8a6336; --xp-sink-void: #17120e; --xp-sink-void-rim: #4a3b2c; --xp-sink-parasol: #f2b51d; --xp-sink-parasol-dark: #c9402b; --xp-sink-palm: #3f6b3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --xp-sink-sky-top: #1c1b1a; --xp-sink-sky: #2a2622;
+    --xp-sink-land: #8d6c42; --xp-sink-land-deep: #5f452a; --xp-sink-edge: #d9b683; --xp-sink-bed: rgb(255 225 180 / 0.16); --xp-sink-grain: rgb(255 255 255 / 0.09);
+    --xp-sink-fresh: #4f97a1; --xp-sink-fresh-ink: #ffffff; --xp-sink-flow: #d6f5f8;
+    --xp-sink-brine: #17403c; --xp-sink-lake: #226a65; --xp-sink-lake-deep: #0c322e; --xp-sink-shine: #7fc4bd; --xp-sink-on-dark: #ffffff;
+    --xp-sink-salt: #f3eee4; --xp-sink-salt-shade: #cfc8ba; --xp-sink-salt-line: rgb(60 75 75 / 0.3); --xp-sink-salt-ink: #1b1815;
+    --xp-sink-wall: #4d3721; --xp-sink-void: #050403; --xp-sink-void-rim: #33281d; --xp-sink-parasol: #f2b51d; --xp-sink-parasol-dark: #d4513b; --xp-sink-palm: #6d9a5f;
+  }
+}
+:root[data-theme="dark"] {
+  --xp-sink-sky-top: #1c1b1a; --xp-sink-sky: #2a2622;
+  --xp-sink-land: #8d6c42; --xp-sink-land-deep: #5f452a; --xp-sink-edge: #d9b683; --xp-sink-bed: rgb(255 225 180 / 0.16); --xp-sink-grain: rgb(255 255 255 / 0.09);
+  --xp-sink-fresh: #4f97a1; --xp-sink-fresh-ink: #ffffff; --xp-sink-flow: #d6f5f8;
+  --xp-sink-brine: #17403c; --xp-sink-lake: #226a65; --xp-sink-lake-deep: #0c322e; --xp-sink-shine: #7fc4bd; --xp-sink-on-dark: #ffffff;
+  --xp-sink-salt: #f3eee4; --xp-sink-salt-shade: #cfc8ba; --xp-sink-salt-line: rgb(60 75 75 / 0.3); --xp-sink-salt-ink: #1b1815;
+  --xp-sink-wall: #4d3721; --xp-sink-void: #050403; --xp-sink-void-rim: #33281d; --xp-sink-parasol: #f2b51d; --xp-sink-parasol-dark: #d4513b; --xp-sink-palm: #6d9a5f;
+}

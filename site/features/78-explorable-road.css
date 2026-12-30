@@ -1,23 +1,31 @@
-/* Road 90 over a cavity (78-explorable-road.js): colours of the road layers. The drawing reads them from a canvas,
-   so each is a plain colour. The legend swatches use the same tokens. */
+/* Road 90 over a cavity (78-explorable-road.js). The drawing reads the tokens from a canvas, so each is a plain colour.
+   The sheets are orange so the eye finds them; the spec says that the real ones are black and white. */
 :root {
-  --xp-road-asphalt: #3d3a36; --xp-road-base: #cbb48a; --xp-road-aggregate: #bfa57a; --xp-road-gravel: #d9c8a6;
-  --xp-road-sheet-filter: #fdfcf9; --xp-road-sheet-load: #1f1d1b; --xp-road-grid: #1c1a17; --xp-road-stone: rgb(60 40 20 / 0.35);
+  --xp-road-sky-top: #f7f2e8; --xp-road-sky: #e8d9bf; --xp-road-hill: #dcc6a5;
+  --xp-road-asphalt: #46433f; --xp-road-asphalt-cut: #26231f; --xp-road-line: #ffffff; --xp-road-rail: #8b8478;
+  --xp-road-base: #b59463; --xp-road-stone: #e2cda3; --xp-road-stone-dark: rgb(70 45 20 / 0.32); --xp-road-grid: #2a2520;
+  --xp-road-land: #d3a868; --xp-road-land-deep: #a97c47; --xp-road-crack: #4a3018;
+  --xp-road-void: #17120e; --xp-road-void-glow: #4b3823; --xp-road-water: #2f8f94; --xp-road-shine: #a9e0de;
+  --xp-road-sheet: #e8621a; --xp-road-sheet-light: #ffd9b8; --xp-road-on-dark: #ffffff;
+  --xp-road-car: #1f6f9f; --xp-road-glass: #d4ecf5; --xp-road-tyre: #1b1916; --xp-road-brake: #e0241b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --xp-road-asphalt: #807a72; --xp-road-base: #6e5c42; --xp-road-aggregate: #7a6447; --xp-road-gravel: #5e5240;
-    --xp-road-sheet-filter: #e4ded3; --xp-road-sheet-load: #0c0b0a; --xp-road-grid: #f3ede3; --xp-road-stone: rgb(255 240 220 / 0.2);
+    --xp-road-sky-top: #1c1b1a; --xp-road-sky: #302a24; --xp-road-hill: #40372c;
+    --xp-road-asphalt: #6a665f; --xp-road-asphalt-cut: #3b3833; --xp-road-line: #ffffff; --xp-road-rail: #8f897e;
+    --xp-road-base: #77603f; --xp-road-stone: #a58c63; --xp-road-stone-dark: rgb(20 12 5 / 0.45); --xp-road-grid: #14110e;
+    --xp-road-land: #85653d; --xp-road-land-deep: #573e25; --xp-road-crack: #1c1209;
+    --xp-road-void: #050403; --xp-road-void-glow: #33261a; --xp-road-water: #2a7f86; --xp-road-shine: #8fd0d0;
+    --xp-road-sheet: #ff7a2e; --xp-road-sheet-light: #ffe0c4; --xp-road-on-dark: #ffffff;
+    --xp-road-car: #4aa3d6; --xp-road-glass: #17313d; --xp-road-tyre: #0c0b0a; --xp-road-brake: #ff4a3d;
   }
 }
 :root[data-theme="dark"] {
-  --xp-road-asphalt: #807a72; --xp-road-base: #6e5c42; --xp-road-aggregate: #7a6447; --xp-road-gravel: #5e5240;
-  --xp-road-sheet-filter: #e4ded3; --xp-road-sheet-load: #0c0b0a; --xp-road-grid: #f3ede3; --xp-road-stone: rgb(255 240 220 / 0.2);
+  --xp-road-sky-top: #1c1b1a; --xp-road-sky: #302a24; --xp-road-hill: #40372c;
+  --xp-road-asphalt: #6a665f; --xp-road-asphalt-cut: #3b3833; --xp-road-line: #ffffff; --xp-road-rail: #8f897e;
+  --xp-road-base: #77603f; --xp-road-stone: #a58c63; --xp-road-stone-dark: rgb(20 12 5 / 0.45); --xp-road-grid: #14110e;
+  --xp-road-land: #85653d; --xp-road-land-deep: #573e25; --xp-road-crack: #1c1209;
+  --xp-road-void: #050403; --xp-road-void-glow: #33261a; --xp-road-water: #2a7f86; --xp-road-shine: #8fd0d0;
+  --xp-road-sheet: #ff7a2e; --xp-road-sheet-light: #ffe0c4; --xp-road-on-dark: #ffffff;
+  --xp-road-car: #4aa3d6; --xp-road-glass: #17313d; --xp-road-tyre: #0c0b0a; --xp-road-brake: #ff4a3d;
 }
-.xp-swatch-road-asphalt { background: var(--xp-road-asphalt); }
-.xp-swatch-road-base { background: var(--xp-road-base); }
-.xp-swatch-road-aggregate { background: var(--xp-road-aggregate); }
-.xp-swatch-road-grid { background: repeating-linear-gradient(90deg, var(--xp-road-grid) 0 2px, transparent 2px 5px) center / 100% 3px no-repeat, var(--xp-road-gravel); }
-.xp-swatch-road-gravel { background: var(--xp-road-gravel); }
-.xp-swatch-road-sheets { background: linear-gradient(var(--xp-road-sheet-filter) 0 45%, var(--xp-road-sheet-load) 45%); }
-.xp-swatch-road-cavity { background: linear-gradient(var(--xp-void) 0 70%, var(--xp-lake) 70%); }
