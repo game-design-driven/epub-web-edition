@@ -39,7 +39,7 @@ Not found (no candidate with more than 9 inliers):
 |---|---|---|---|
 | fig-a07-02 (PDF p. 40), Peutinger segment | Ortelius/Moretus 1598 engraved copy, BnF sheets 3 and 4 of 4 (Commons, 3840 px); Dead Sea area of sheet 3 cropped | 4 to 6 inliers | The book image is a clean modern-style line redrawing, not the 1598 engraving or Miller's 1887 colour facsimile. Possibly Konrad Miller, "Itineraria Romana" (1916); not found online. |
 | fig-a07-04 (PDF p. 42), Latin map "1584" | Adrichem, "Tribus Iuda", two NLI scans | 5 to 7 inliers | East is at the top and the Jordan comes in from the left. Other Adrichem sheets (Ruben, Simeon) and his large "Situs Terrae Promissionis" are on Commons from NLI and are worth a test. |
-| fig-a07-07 (PDF p. 45), Seetzen map | Seetzen, "A brief account …", 1810 map (Commons) | 4 inliers | The caption says the names were added by F. Kruse in the 1859 edition. The Google scans of that edition on IA usually skip foldout maps. |
+| fig-a07-07 (PDF p. 45), Seetzen map | Found 2026-12-31: Seetzen, Reisen, ed. Kruse, vol. 4, Berlin 1859, plate II, Heidelberg University Library, https://digi.ub.uni-heidelberg.de/diglit/seetzen1859bd4/0566 , 5011 x 6269 px | The book prints a copy of its south end, drawn again with errors in five names | Public Domain Mark. |
 | fig-a16-01, -06, -07, -08, -09 (PDF pp. 135–143), boats and piers | 29 Matson photos of Dead Sea boats, piers, landings, 1918 military boats and the Palestine Potash album (2 more, matpc.09224 and 09240, failed with HTTP 429) | 6 to 10 inliers; see `matches.tsv` | The caption of fig-a16-08 says "באדיבות אלי שילר" (courtesy of Eli Shiller). |
 
 Alternatives (a different photo of the same subject; open licence):
@@ -106,7 +106,7 @@ Alternatives (a different photo of the same subject; open licence):
 1. First-party licence pages not read: NLI (Cloudflare), Library of Congress (403), British Library Flickr, Israel GPO terms (404). Each row says which record I read instead.
 2. NLI masters (Spencer FL45605182) need a request to NLI. That is a contact, so the user decides.
 3. Klein (1961) value for 1848 is not verified.
-4. Not found: fig-a07-02 (Peutinger redrawing), fig-a07-04 (Latin map "1584"), fig-a07-07 (Seetzen and Kruse), fig-a16 boat photos (see `matches.tsv`).
+4. Not found: fig-a07-02 (Peutinger redrawing), fig-a07-04 (Latin map "1584"), fig-a16 boat photos (see `matches.tsv`).
 
 ## Files
 

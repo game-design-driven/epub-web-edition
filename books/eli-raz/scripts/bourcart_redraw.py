@@ -4,11 +4,12 @@
 # ///
 """Redraw Bourcart's plan (fig-a36-02) in Hebrew, so that it can be read. The original sketch stays one tab away.
 
-The printed scan is 709 px wide and blurred; no better public copy was found (2026-12-30; the original is in the
-Central Zionist Archives). Every line is traced by hand on the scan, at twice its size: coordinates below are pixels of
-that enlargement. Names, levels and notes are his, translated from German; the colours are added. A "?" marks what the
-scan does not show for certain. Read from the handwriting: levels +2, -202, -210, -290, -360, -394 m; three power
-stations with falls of 204, 210 and 150 m (these fit the levels); the horse powers are blank in his table.
+The printed scan is 709 px wide and blurred. Every line is traced by hand on the scan, at twice its size: coordinates below
+are pixels of that enlargement. Names, levels and notes are his, translated from German. The readings and the two channels
+were checked on 2026-12-31 against a colour scan of the same sheet (Central Zionist Archives, H1\\1050-20, shown at 620 px
+in https://baabel.ro/2019/04/max-bourcart-o-figura-aproape-uitata-din-istoria-sionismului/): he underlines "Meerwasser" (sea
+water) in blue and "Suesswasser" (fresh water) in red, and draws the channels, lakes and pipes in these colours. Levels +2,
+-202, -210, -290, -360, -394 m; falls 204, 210 and 150 m (a corrected digit; -210 to -360 is 150); the horse powers are blank.
 Writes: replacements/p292-x1134-redrawn.jpg (the map and the notes, for the EPUB), site/media/old-maps/fig-a36-02-he.webp
 (the map alone) and site/map-views/fig-a36-02.json (the notes as text, for the web edition).
 Usage: uv run scripts/bourcart_redraw.py
@@ -34,25 +35,27 @@ RIVERS = [
     [(524, 652), (540, 620), (535, 585)], [(550, 680), (605, 668), (636, 630), (668, 592), (735, 580)], [(636, 630), (638, 572), (622, 532)],
     [(634, 638), (810, 668)], [(690, 648), (690, 625)], [(605, 668), (660, 674), (775, 738)], [(575, 708), (570, 748), (541, 800)], [(620, 756), (614, 795)],
     [(260, 1127), (300, 1118), (364, 1110)], [(264, 1137), (292, 1140), (320, 1132)], [(312, 1090), (346, 1115)], [(394, 1122), (400, 1180), (428, 1244)],
-    [(410, 1114), (440, 1150), (482, 1190)], [(408, 1086), (440, 1098), (480, 1122)], [(430, 1108), (452, 1120)], [(530, 596), (554, 596)]]
-LINK = [(386, 788), (414, 792)]  # From the canal to the Jordan.
+    [(410, 1114), (440, 1150), (482, 1190)], [(408, 1086), (440, 1098), (480, 1122)], [(430, 1108), (452, 1120)]]
 KINNERET = [(398, 594), (420, 588), (440, 598), (437, 616), (424, 637), (408, 616)]
 DEAD_SEA = [(392, 924), (412, 920), (440, 924), (440, 952), (424, 980), (422, 1024), (417, 1060), (406, 1056), (402, 1034), (392, 1048), (392, 1076),
             (408, 1088), (408, 1112), (388, 1120), (370, 1108), (364, 1086), (376, 1056), (380, 1024), (378, 976), (388, 948)]
 RAISED = [(392, 903), (436, 900), (450, 928), (445, 972), (437, 1008), (430, 1052), (424, 1090), (416, 1124), (392, 1160), (364, 1160), (350, 1132),
           (348, 1076), (360, 1016), (364, 980), (372, 950), (376, 914)]
-CANAL = [(390, 668), (387, 760), (379, 840), (364, 894)]
+SEA_CANAL = [(402, 655), (390, 682), (385, 724), (387, 772), (388, 811), (380, 849), (374, 903)]  # From the tunnel to power station 3.
+OUTLET = [(374, 903), (419, 903)]  # From power station 3 to the end of the Jordan.
+FRESH_CANAL = [(424, 636), (414, 656), (404, 678), (400, 724), (402, 772), (402, 811), (394, 852), (388, 893)]
 # Pumping station with its reservoir, its joint with the canal, and the lines that spread from it, as he drew them.
 STATIONS = [
-    ((326, 660), (390, 668), [(276, 644, 308, 650), (266, 684, 306, 667), (290, 728, 311, 686), (314, 704, 320, 748), (336, 676, 350, 716)]),
-    ((320, 774), (387, 773), [(264, 716, 311, 760), (272, 765, 302, 769), (252, 802, 306, 783), (292, 836, 313, 792), (312, 850, 317, 812), (330, 790, 342, 824), (334, 760, 350, 750)]),
-    ((306, 898), (364, 894), [(236, 858, 290, 888), (220, 903, 288, 901), (238, 984, 292, 914), (294, 1010, 292, 976)])]
+    ((326, 660), (404, 672), [(276, 644, 308, 650), (266, 684, 306, 667), (290, 728, 311, 686), (314, 704, 320, 748), (336, 676, 350, 716)]),
+    ((320, 774), (402, 773), [(264, 716, 311, 760), (272, 765, 302, 769), (252, 802, 306, 783), (292, 836, 313, 792), (312, 850, 317, 812), (330, 790, 342, 824), (334, 760, 350, 750)]),
+    ((306, 898), (388, 892), [(236, 858, 290, 888), (220, 903, 288, 901), (238, 984, 292, 914), (294, 1010, 292, 976)])]
 NOTES = [  # Mark, note. The marks 1-3, pump, tunnel and raised are signs on the map.
     ("1", "תחנת כוח בין שני האגמים שמעל טבריה, מפל של 204 מ'"), ("2", "תחנת כוח ליד כרכ (בית ירח), דרך המנהרה מחיפה, מפל של 210 מ'"), ("3", "תחנת כוח ליד יריחו, במי ים, מפל של 150 מ'"),
-    ("tunnel", "מנהרה מחיפה"), ("pump", "שלוש משאבות ושלושה מאגרים למים מתוקים"),
+    ("sea", "כחול: מי ים"), ("fresh", "אדום: מים מתוקים"), ("tunnel", "מנהרה מחיפה, 50 קילומטר"),
+    ("pump", "שלוש תחנות שאיבה ושלושה מאגרים למים מתוקים"),
     ("raised", "ים המלח המוגדל: המפלס יעלה ב־20 עד 50 מ', ושטח האידוי יגדל מ־75 על 11 ק\"מ ל־100 על 13 ק\"מ"),
     ("", "בירדן יזרמו רק מי ים, שרובם יתאדו."), ("", "הנהר שליד גדר (הירמוך) יוטה אל נהר טבריה, והכנרת תיסכר."),
-    ("", "הספק התחנות בכוחות סוס נשאר ריק בסקיצה."), ("", "על החתום: מ' בורקארט, מהנדס, רחוב בלכן 2, קולמר.")]
+    ("", "הספק התחנות בכוחות סוס נשאר ריק בסקיצה."), ("", "על החתום: מ' בורקארט־טרון (Bourcart-Térond), מהנדס, רחוב בלכן 2, קולמר.")]
 
 
 def path(points: list[tuple[float, float]], close: bool = False) -> str:
@@ -80,23 +83,23 @@ def drawing() -> str:
         for xa, ya, xb, yb in lines:  # Fresh water spreads out over the land.
             spokes += f'<path class="spread" d="M{xa} {ya}L{xb} {yb}"/>'
         spokes += f'<circle class="station" cx="{x}" cy="{y}" r="8"/>'
-    power = "".join(f'<circle class="power" cx="{x}" cy="{y}" r="13"/><text class="n" x="{x}" y="{y + 7}">{n}</text>' for x, y, n in ((431, 566, 1), (399, 660, 2), (377, 884, 3)))
+    power = "".join(f'<circle class="power" cx="{x}" cy="{y}" r="13"/><text class="n" x="{x}" y="{y + 7}">{n}</text>' for x, y, n in ((430, 568, 1), (398, 653, 2), (374, 905, 3)))
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{X0} {Y0} {W} {H}" width="{W * 2}" height="{H * 2}">
 <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(48)"><path d="M0 0V7" stroke="#17616b" stroke-width="2.6"/></pattern></defs>
 <rect x="{X0}" y="{Y0}" width="{W}" height="{H}" fill="#fbf8f1"/>
 <path d="{path(COAST)}L0 1050V270Z" style="fill:#dcebec"/>
 {"".join(f'<path class="river" d="{path(r)}"/>' for r in RIVERS)}
-<path class="lake" d="{path(KINNERET, True)}"/><circle class="lake" cx="441" cy="534" r="12"/>
+<path class="lake sweet" d="{path(KINNERET, True)}"/><circle class="lake sweet" cx="441" cy="534" r="12"/>
 <path class="lake" d="{path(DEAD_SEA, True)}"/><path d="{path(DEAD_SEA, True)}" style="fill:url(#hatch)"/>
 <path class="raised" d="{path(RAISED, True)}"/>
-<path class="link" d="M{LINK[0][0]} {LINK[0][1]}L{LINK[1][0]} {LINK[1][1]}"/>
-<path class="canal" d="{path(CANAL)}"/><path class="canal-in" d="{path(CANAL)}"/>
-<path class="tunnel" d="M280 598L392 655"/>
+<path class="tunnel" d="M280 598L396 652"/>
+<path class="sea" d="{path(SEA_CANAL)}"/><path class="sea" d="{path(OUTLET)}"/>
+<path class="fresh" d="{path(FRESH_CANAL)}"/><path class="fresh" d="M434 547L426 588"/>
 {spokes}{power}
 <circle cx="190" cy="822" r="6" fill="#1b1a17"/>
-{name(170, 440, "הים התיכון", size=36)}{name(214, 566, "חיפה")}{name(128, 822, "יפו")}{name(262, 958, "ירושלים")}{name(300, 846, "יריחו (?)", size=26)}
-{name(524, 590, "הכנרת")}{name(470, 726, "כרכ (בית ירח)", "start", 26)}{name(560, 1062, "ים המלח", size=40)}
-{level(500, 528, (456, 532), "+2")}<text x="576" y="590" class="level">−202</text>
+{name(170, 440, "הים התיכון", size=36)}{name(214, 566, "חיפה")}{name(128, 822, "יפו")}{name(262, 958, "ירושלים")}{name(326, 868, "יריחו", size=26)}
+{name(500, 578, "הכנרת")}{name(446, 724, "כרכ (בית ירח)", "end", 26)}{name(560, 1062, "ים המלח", size=40)}
+{level(500, 528, (456, 532), "+2")}<text x="456" y="612" class="level">−202</text>
 {level(446, 692, (412, 666), "−210")}{level(470, 842, (412, 836), "−290")}{level(470, 890, (412, 880), "−360")}{level(470, 1014, (430, 1000), "−394")}
 </svg>"""
 
@@ -106,11 +109,11 @@ body{margin:0;background:#fbf8f1} text,dl{font-family:B,'Liberation Sans',Arial,
 .he{fill:#1b1a17;font-weight:700;direction:rtl} .level{font-size:27px;font-weight:700;fill:#17616b;direction:ltr} .n{font-size:20px;font-weight:700;fill:#fff;text-anchor:middle;stroke:none}
 path{fill:none;stroke-linecap:round;stroke-linejoin:round} .coast{stroke:#1b1a17;stroke-width:5} .river{stroke:#17616b;stroke-width:3.2} .link{stroke:#8f3f22;stroke-width:4}
 .lake{fill:#bfe0e1;stroke:#17616b;stroke-width:3} .raised{stroke:#17616b;stroke-width:3.4;stroke-dasharray:1 8}
-.canal{stroke:#8f3f22;stroke-width:9} .canal-in{stroke:#fbf8f1;stroke-width:3.6} .tunnel{stroke:#8f3f22;stroke-width:5;stroke-dasharray:11 8}
-.pipe{stroke:#8f3f22;stroke-width:4} .spread{stroke:#1b1a17;stroke-width:2.6} .station{fill:#fbf8f1;stroke:#8f3f22;stroke-width:4} .power{fill:#8f3f22} .tick{stroke:#17616b;stroke-width:1.8}
+.sea{stroke:#2f6f9f;stroke-width:8} .fresh{stroke:#b5402c;stroke-width:6} .sweet{fill:#f0c4b8;stroke:#b5402c} .tunnel{stroke:#2f6f9f;stroke-width:6;stroke-dasharray:11 8}
+.pipe{stroke:#b5402c;stroke-width:4} .spread{stroke:#d08573;stroke-width:2.6} .station{fill:#fbf8f1;stroke:#b5402c;stroke-width:4} .power{fill:#1b1a17} .tick{stroke:#17616b;stroke-width:1.8}
 dl{display:grid;grid-template-columns:70px 1fr;gap:20px 24px;margin:0;padding:50px 90px 80px;direction:rtl;font-size:40px;line-height:1.4;color:#1b1a17} dd{margin:0}
-dt{display:grid;place-items:center;height:56px} dt b{display:grid;place-items:center;width:52px;height:52px;border-radius:50%%;background:#8f3f22;color:#fff;font-size:30px}
-dt i{width:60px} .tunnel-i{border-top:7px dashed #8f3f22} .raised-i{border-top:7px dotted #17616b} .pump-i{box-sizing:border-box;width:36px!important;height:36px;border:7px solid #8f3f22;border-radius:50%%}"""
+dt{display:grid;place-items:center;height:56px} dt b{display:grid;place-items:center;width:52px;height:52px;border-radius:50%%;background:#1b1a17;color:#fff;font-size:30px}
+dt i{width:60px} .tunnel-i{border-top:7px dashed #2f6f9f} .sea-i{border-top:9px solid #2f6f9f} .fresh-i{border-top:9px solid #b5402c} .raised-i{border-top:7px dotted #17616b} .pump-i{box-sizing:border-box;width:36px!important;height:36px;border:7px solid #b5402c;border-radius:50%%}"""
 
 
 def main() -> None:
@@ -130,8 +133,8 @@ def main() -> None:
         media.mkdir(parents=True, exist_ok=True)
         Image.open(io.BytesIO(page.locator("#map svg").screenshot())).convert("RGB").save(media / "fig-a36-02-he.webp", quality=88, method=6)
     views = []
-    for tab, file, more in (("השרטוט בעברית", "fig-a36-02-he.webp", {"notes": NOTES, "note": "צויר מחדש במהדורה זו לפי הסקיצה, עם תרגום כל ההערות מגרמנית. הגבהים במטרים ביחס לפני הים."}),
-                            ("הסקיצה המקורית", "fig-a36-02-sketch.webp", {"note": "מקס בורקארט, 1899, מכתבים לת' הרצל, הארכיון הציוני המרכזי. הסריקה כפי שנדפסה בספר."})):
+    for tab, file, more in (("השרטוט בעברית", "fig-a36-02-he.webp", {"notes": NOTES, "note": "צויר מחדש במהדורה זו לפי הסקיצה, עם תרגום כל ההערות מגרמנית. הצבעים הם של בורקארט. הגבהים במטרים ביחס לפני הים."}),
+                            ("הסקיצה המקורית", "fig-a36-02-sketch.webp", {"note": "מקס בורקארט, 1899, מכתבים לת' הרצל, הארכיון הציוני המרכזי, H1\\1050-20. הסריקה כפי שנדפסה בספר."})):
         with Image.open(media / file) as im:
             views.append({"tab": tab, "image": f"site/media/old-maps/{file}", "width": im.width, "height": im.height, **more})
     (ROOT / "site" / "map-views" / "fig-a36-02.json").write_text(json.dumps({"figure": "fig-a36-02", "title": "תכניתו של בורקארט, 1899", "views": views}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

@@ -84,12 +84,20 @@ MAP_1584 = names([
 ])
 
 Z4 = 1000 / 840
+# Seetzen: the book prints a copy of the south end of plate II of the Kruse edition, vol. 4, Berlin 1859. The plate itself:
+# https://digi.ub.uni-heidelberg.de/diglit/seetzen1859bd4/0566 (Public Domain Mark). It reads "Ziph s. Zib" (Ziph or Zib),
+# "(Moctaa)", "Wady el Jemen", "Salzsaeule?" where the copy has "Ziplis Zib", "(Moetan)", "Wady el Jehien", "Salzsaeule".
+# Seetzen's text: el Moktaa is the ford (vol. 1), Wady el Jemen the valley at Ockbet el Treije (vol. 3, p. 12-13), a Dauar a
+# camp of Bedouin tents (vol. 1 and 3), el Karahhy the stream into the south end of the sea (vol. 4).
 SEETZEN = names([
-    ("(מצדה, לפי אחרים)", [(512, 234, 380, 52)], {"size": 36}), ("סבה", [(232, 262, 178, 46)], {"size": 38}), ("דיר", [(330, 604, 88, 50)], {"size": 40}),
+    ("(מצדה, לפי אחרים)", [(512, 234, 380, 52)], {"size": 36}), ("סבה", [(232, 262, 178, 46)], {"size": 38}),
+    # Four names that the book's copy garbles, read from the plate of 1859 and Seetzen's text (see the note at SEETZEN).
+    ("זיף", [(468, 296, 112, 56)], {"size": 36}), ("או זיב", [(240, 300, 190, 54)], {"size": 34}), ("ואדי אל־ימן", [(128, 1560, 364, 104, -30)], {"size": 34, "turn": -30}),
+    ("(אל־מקטע)", [(960, 980, 230, 60, -15)], {"size": 34, "turn": -14, "at": (1100, 1042)}), ("(מאהל)", [(1730, 86, 240, 58)], {"size": 34}), ("דיר", [(330, 604, 88, 50)], {"size": 40}),
     ("מעיין", [(258, 722, 306, 60, -2)], {"size": 38}), ("כרמים", [(114, 1274, 248, 52, -20)], {"size": 38}), ("נחל אכזב", [(156, 1318, 240, 56, -17)], {"size": 36}),
     ("עקבת אל־טרייה", [(30, 1510, 190, 60, -18), (262, 1410, 134, 60, -14)], {"at": (180, 1522), "turn": -19, "size": 36}),
     ("תל אל־מסגל", [(836, 850, 210, 74, -36), (696, 1000, 146, 56, -30)], {"at": (888, 926), "turn": -37, "size": 34, "wipe": [(842, 920, 54, 60, -30)]}),
-    ("(גל האבנים אל־חראבה)", [(752, 1092, 500, 42)], {"size": 34}), ("נציב המלח", [(772, 1137, 210, 44)], {"size": 36}),
+    ("(גל האבנים אל־חראבה)", [(752, 1092, 500, 42)], {"size": 34}), ("נציב המלח?", [(772, 1137, 210, 44)], {"size": 36}),
     ("הר המלח", [(794, 1446, 50, 218)], {"turn": -86, "size": 34, "wipe": [(792, 1606, 46, 60)]}),
     ("ג'בל אוסדום או סדום", [(660, 1190, 58, 480, 4), (636, 1650, 52, 275, 3)], {"at": (674, 1560), "turn": -86, "size": 36, "wipe": [(638, 1872, 46, 42)]}),
     ("ג'בל אל־מלח", [(690, 1622, 36, 300)], {"at": (707, 1790), "turn": -88, "size": 30}),
@@ -100,7 +108,7 @@ SEETZEN = names([
     ("גופרית", [(444, 470, 60, 262, -4)], {"at": (476, 590), "turn": 82, "size": 34}), ("טבעית", [(496, 792, 60, 236, -4)], {"at": (520, 850), "turn": 82, "size": 32}),
     ("מלח ליד מי הים", [(598, 690, 58, 482, -3)], {"at": (628, 812), "turn": 86, "size": 32}),
     ("ע'ור אל־מזרעה", [(390, 930, 484, 58)], {"size": 42}), ("ע'ור א־סאפי", [(388, 1414, 552, 62)], {"size": 44}),
-    ("(מי נמירה)", [(452, 1258, 446, 54, -10)], {"size": 38}), ("אל־קרהי", [(438, 1640, 170, 50, 62), (456, 1524, 44, 64)], {"at": (532, 1650), "turn": 64, "size": 34, "wipe": [(534, 1726, 56, 56)]}),
+    ("(מי נמירה)", [(452, 1258, 446, 54, -10)], {"size": 38}), ("אל־קראחי", [(438, 1640, 170, 50, 62), (456, 1524, 44, 64)], {"at": (532, 1650), "turn": 64, "size": 34, "wipe": [(534, 1726, 56, 56)]}),
 ], x0=760, k=Z4, grow=1.3) + names([("לשון", [(772, 1012, 300, 62)], {"size": 58}), ("הים", [(818, 1112, 204, 58)], {"size": 58})])
 
 # Fuller, 1650: a label beside each name, on paper. Pixels of the 1600 px image.
@@ -148,10 +156,10 @@ def without_names(figure: str, source: str, items: list[dict]) -> dict:
     return {"image": f"site/media/old-maps/{target.name}", "width": grey.shape[1], "height": grey.shape[0], "names": items}
 
 
-def printed(figure: str, source: str) -> dict:
+def printed(figure: str, source: str, name: str = "printed") -> dict:
     """The map as the book prints it, not enlarged and not sharpened."""
     MEDIA.mkdir(parents=True, exist_ok=True)
-    target = MEDIA / f"{figure}-printed.webp"
+    target = MEDIA / f"{figure}-{name}.webp"
     Image.open(ORIGINALS / source).convert("RGB").save(target, "WEBP", quality=94, method=6)
     return media(target.name, target)
 
@@ -202,5 +210,7 @@ if __name__ == "__main__":
     write("fig-a07-04", "מפה לטינית, 1584", [he(without_names("fig-a07-04", "p042-x177-replacement.jpg", MAP_1584)), (OLD, printed("fig-a07-04", "p042-x177.png"))])
     write("fig-a07-05", "מפת פולר, 1650", [he({**book("p043-x181-replacement.jpg"), "names": [{"text": s, "at": [x, y], "size": 34, "paper": True} for s, x, y in FULLER]}, " סומנו המקומות העיקריים."),
                                            (OLD, book("p043-x181-replacement.jpg")), now("fig-a07-05")])
-    write("fig-a07-07", "מפת זאטצן, 1806", [he(without_names("fig-a07-07", "p045-x189-replacement.jpg", SEETZEN), " חמישה שמות שקריאתם אינה ודאית נשארו כפי שנדפסו."),
-                                            (OLD, printed("fig-a07-07", "p045-x189.png")), now("fig-a07-07")])
+    write("fig-a07-07", "מפת זאטצן, 1806", [he(without_names("fig-a07-07", "p045-x189-replacement.jpg", SEETZEN), " שמות שהשתבשו בהעתקה תורגמו לפי הלוח המקורי מ־1859."),
+                                            (OLD, printed("fig-a07-07", "p045-x189.png")),
+                                            ("הלוח מ־1859", {**printed("fig-a07-07", "seetzen-1859-plate-2-south.jpg", "plate"), "note": "קטע מלוח 2 בכרך הרביעי של ספר מסעותיו של זאטצן, ברלין 1859. סריקה: ספריית אוניברסיטת היידלברג, נחלת הכלל."}),
+                                            now("fig-a07-07")])
