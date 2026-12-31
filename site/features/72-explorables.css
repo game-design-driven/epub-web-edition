@@ -47,6 +47,7 @@
   border: 1px solid var(--rule); border-radius: 18px; background: var(--paper);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 40px -26px var(--xp-shadow);
   contain: layout style; /* Changes inside the card do not lay out or paint the rest of the book. */
+  overflow-anchor: none; /* The drawing changes under the finger: an anchor inside it moved the page by a rounded pixel. */
 }
 @media (max-width: 40rem) { .book figure.has-explorable > :is(.explorable, .view-toggle) { margin-inline: 0.75rem; } }
 .xp-head { margin-bottom: 0.9rem; }
