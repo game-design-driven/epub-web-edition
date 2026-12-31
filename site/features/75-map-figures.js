@@ -323,7 +323,7 @@ for (const figure of document.querySelectorAll("figure.has-map")) {
   if (!label) throw new Error(`${box.dataset.map}: no tab name for map kind ${box.dataset.kind}`);
   const printFirst = box.dataset.kind === "image-map";
   const mapButton = make(label, true);
-  const printButton = make((box.dataset.printTab ?? "המפה בספר"), false);
+  const printButton = make("המפה בספר", false);
   if (printFirst) group.prepend(printButton);
   const setView = (live) => {
     mapButton.setAttribute("aria-pressed", String(live));

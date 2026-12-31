@@ -228,8 +228,7 @@ with sync_playwright() as p:
                 page.wait_for_timeout(2700)
                 if slider.input_value() != held:
                     problems.append(f"{where}: play goes on after a second press")
-                # An old map speaks for itself: it has no headline.
-                if fig.locator(".explorable[data-kind=old-map]").count() == 0 and not 0 < len(fig.locator(".xp-headline").inner_text().split()) <= 10:
+                if not 0 < len(fig.locator(".xp-headline").inner_text().split()) <= 10:
                     problems.append(f"{where}: the headline has 0 or more than 10 words: {fig.locator('.xp-headline').inner_text()!r}")
                 if width > 600 and has_handle(fig):
                     # Positions of the label, the unit and the explanation must not change in the middle of a drag.

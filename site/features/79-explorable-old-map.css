@@ -1,7 +1,0 @@
-/* An old map and today's (79-explorable-old-map.js): the sheet stays paper, only dimmer in the dark theme. The ground of
-   today uses the tokens of 76-explorable-shoreline.css. The slider needs no words: its two ends have their names. */
-:root { --xp-sheet: #f7f0df; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --xp-sheet: #cfc3a8; } }
-:root[data-theme="dark"] { --xp-sheet: #cfc3a8; }
-.explorable[data-kind="old-map"] :is(.xp-headline, .xp-control-head) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.explorable[data-kind="old-map"] .xp-canvas { cursor: zoom-in; }

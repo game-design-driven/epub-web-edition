@@ -5,6 +5,8 @@ Each file explorables/<figure ID>.json next to the enhancements file describes o
   "figure": the printed figure it explains (must match the file name),
   "kind": the drawing module in site/features/explorables/<kind>.js,
   "title" (the topic, 2-5 words), "instruction" (one short Hebrew line for screen readers), "schematic" (what is simplified),
+  "explain"?: true keeps the sentence of each moment beside the picture, for a process that the picture alone does not explain;
+  "more"?: what the sentences of a card without "explain" said, for the panel behind the "i",
   "control": {"label", "min", "max", "step", "start", "unit", "hint"?: how far the first-view nudge moves,
               "play_ms"?: how long the play button takes for the whole range},
   "marks"?: [{"value", "label"}]: points on the control that a click moves to,
@@ -49,6 +51,8 @@ def explorable_box(spec: dict, href: str) -> ET.Element:
     summary = ET.SubElement(about, "summary", {"title": "על ההדגמה והמקורות"})
     ET.SubElement(summary, "span", {"class": "visually-hidden"}).text = "על ההדגמה והמקורות"
     body = ET.SubElement(about, "div", {"class": "xp-about-body"})
+    if "more" in spec:
+        ET.SubElement(body, "p").text = spec["more"]
     ET.SubElement(body, "p", {"class": "xp-schematic"}).text = spec["schematic"]
     sources = ET.SubElement(body, "p", {"class": "xp-sources"})
     sources.text = "מקורות: "

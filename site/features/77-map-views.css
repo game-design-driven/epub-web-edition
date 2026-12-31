@@ -1,0 +1,27 @@
+/* Views of a printed map (77-map-views.js): the map takes the width of the page, up to the height of the screen. */
+.book figure.has-views { --wide: min(var(--page) - 2 * var(--gutter), (100svh - 9.5rem) * var(--fit, 1.5)); width: var(--wide); max-width: none; margin-inline: calc(50% - var(--wide) / 2); }
+.mv-map { display: block; width: 100%; height: auto; cursor: zoom-in; background: #fff; }
+.mv-name { font-family: var(--serif, serif); font-weight: 700; fill: #8f3f22; dominant-baseline: central; direction: rtl; unicode-bidi: plaintext; }
+.mv-name.paper { fill: #7a2f16; font-family: var(--sans); paint-order: stroke; stroke: #f7f0df; stroke-width: 0.42em; stroke-linejoin: round; }
+.mv-name.place { fill: #1b1a17; font-family: var(--sans); paint-order: stroke; stroke: #f7f0df; stroke-width: 0.24em; stroke-linejoin: round; }
+.mv-name.on-water { fill: #fff; font-family: var(--sans); }
+.mv-dot { fill: #1b1a17; stroke: #f7f0df; stroke-width: 3; }
+.mv-sea { fill: #0f5a62; } .mv-pond { fill: #a9dcda; stroke: #4c9a9a; stroke-width: 2; } .mv-river { fill: none; stroke: #4ea5ae; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.mv-north circle { fill: #f7f0df; } .mv-north path { fill: #1b1a17; }
+.mv-note { margin-block: 0.5rem 0; font-family: var(--sans); font-size: 0.75rem; line-height: 1.5; color: var(--muted); }
+.mv-notes { display: grid; grid-template-columns: auto 1fr; gap: 0.55rem 0.7rem; margin: 1rem 0 0; font-family: var(--sans); font-size: 0.9375rem; line-height: 1.5; }
+.mv-notes dd { margin: 0; }
+.mv-mark { width: 1.6rem; height: 1.5rem; display: grid; place-items: center; font-weight: 700; font-size: 0.8125rem; color: #fff; }
+.mv-mark:is(.mv-mark-1, .mv-mark-2, .mv-mark-3) { height: 1.6rem; border-radius: 50%; background: #8f3f22; }
+.mv-mark-pump::before { content: ""; width: 0.95rem; height: 0.95rem; border: 3px solid #8f3f22; border-radius: 50%; }
+.mv-mark-raised::before { content: ""; width: 1.5rem; border-top: 3px dotted #17616b; }
+.mv-mark-tunnel::before { content: ""; width: 1.5rem; border-top: 3px dashed #8f3f22; }
+:root[data-theme="dark"] .mv-mark-pump::before { border-color: #e3a07c; }
+/* A map with many small names is wider than a phone: the reader moves it sideways. */
+@media (max-width: 40rem) { .mv-dense { overflow-x: auto; } .mv-dense .mv-map { width: 52rem; max-width: none; } }
+@media (max-width: 40rem) { .book figure.has-views { --wide: var(--page); } .has-views > .view-toggle, .mv-note { margin-inline: var(--gutter); } .mv-notes { margin: 1rem var(--gutter) 0; } }
+@media (min-width: 60rem) {
+  .book figure.has-views.with-notes { --wide: min(var(--page) - 2 * var(--gutter), (100svh - 9.5rem) * var(--fit, 1) + 23rem); }
+  .mv-with-notes:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 2rem; align-items: center; }
+  .mv-notes { margin: 0; }
+}

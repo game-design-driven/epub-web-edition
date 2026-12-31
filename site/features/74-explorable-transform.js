@@ -1,35 +1,38 @@
-// The Dead Sea transform (figure fig-a18-05) as a solid model: two blocks of ground seen from the south-west, with three
-// steps in the fault between them. The east block slides north. The blocks never part, except at the steps, where holes
+// The Dead Sea transform (figure fig-a18-05) as a solid model of the three plates, seen from the south-west, with three
+// steps in the fault between Sinai–Israel and Arabia–Jordan. Africa parts from Sinai at the Gulf of Suez. The east block slides north. The blocks never part, except at the steps, where holes
 // open: the Gulf of Eilat, the Dead Sea and the Kinneret. A copper field across the fault is torn into Timna and Feinan.
 // Ground coordinates: e (east), n (km north of Eilat along the fault), z (up). The control value is the slip in km.
 explorableKit.kinds.transform = (() => {
 const { number, ramp, shape } = explorableKit;
 
-const W = 480, H = 540, SLIP = 105;
+const W = 520, H = 478, SLIP = 105;
 const SOUTH = -140, NORTH = 440;
-const WEST = -190, EAST = 90, THICK = 62, DEEP = 42;
-const K = 0.9; // Drawing units per km.
+const WEST = -290, EAST = 90, THICK = 62, DEEP = 42;
+const K = 0.77; // Drawing units per km.
 // The steps, south to north: where the hole starts, and today's water in it (km north of Eilat; the gulf goes on south).
 const STEPS = [{ n: -105, water: [-105, 0], key: "gulf" }, { n: 150, water: [163, 253], key: "sea" }, { n: 320, water: [357, 377], key: "kinneret" }];
-const STEP_W = 36; // Each step takes the fault this far west (schematic).
+const STEP_W = 40; // Each step takes the fault this far west (schematic).
 const faultE = (i) => -STEP_W * i; // The fault south of step i.
 const COPPER_N = 25; // Timna.
+// The line between Africa and Sinai, and how far Africa moves away from it (schematic). The Mediterranean shore (schematic).
+const SUEZ = [[-110, SOUTH], [WEST, 116]], PART = [-23, -16];
+const MED = [[WEST, 150], [-240, 165], [-180, 215], [-150, 285], [-160, 340], [-173, 358], [-158, 372], [-160, NORTH], [WEST, NORTH]];
 // Oblique view: east goes right, north goes up and to the right, height goes up.
-const P = (e, n, z = 0) => [182 + K * (e + 0.3 * (n - SOUTH)), 468 - K * (0.72 * (n - SOUTH) + z)];
+const P = (e, n, z = 0) => [262 + K * (e + 0.3 * (n - SOUTH)), 408 - K * (0.72 * (n - SOUTH) + z)];
 const face = (...points) => shape(points.map((p) => P(...p)));
 const valueParts = (km, spec) => ({ num: number(km), unit: spec.control.unit, note: "" });
 
 function create(spec) {
   const L = spec.labels, t = spec.texts;
   const fault = [[0, SOUTH], ...STEPS.flatMap(({ n }, i) => [[faultE(i), n], [faultE(i + 1), n]]), [faultE(STEPS.length), NORTH]];
-  const westTop = [[WEST, SOUTH], ...fault, [WEST, NORTH]], eastTop = [[EAST, SOUTH], ...fault, [EAST, NORTH]];
+  const westTop = [SUEZ[0], ...fault, [WEST, NORTH], SUEZ[1]], africaTop = [[WEST, SOUTH], ...SUEZ], eastTop = [[EAST, SOUTH], ...fault, [EAST, NORTH]];
   const BEDS = [0, 14, 29, 43, THICK];
   // Folds of the surface: soft ridges, the same on both sides of the fault, so the slip shows in them.
   const ridge = (n0, e0, e1) => { const pts = []; for (let e = e0; e <= e1; e += 6) pts.push(P(e, n0 + 7 * Math.sin(e * 0.045 + n0) + 3 * Math.sin(e * 0.13))); return pts; };
   const RIDGES = Array.from({ length: 24 }, (_, i) => SOUTH - 10 + i * 27).filter((n) => Math.abs(n - COPPER_N) > 20);
   const oval = (rx, rn) => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * Math.PI * 2; return P(faultE(1) + Math.cos(a) * rx, COPPER_N + Math.sin(a) * rn); });
 
-  function top(c, env, outline, light, deep) {
+  function top(c, env, outline, light, deep, more) {
     const path = shape(outline.map(([e, n]) => P(e, n)));
     c.save();
     c.clip(path);
@@ -43,6 +46,7 @@ function create(spec) {
     }
     c.fillStyle = env.color("--xp-copper"); c.fill(shape(oval(34, 19)));
     c.strokeStyle = env.color("--xp-copper-edge"); c.lineWidth = 2.2; c.stroke(shape(oval(34, 19)));
+    more?.(c);
     c.restore();
     c.strokeStyle = env.color("--xp-plate-edge"); c.lineWidth = 1.6; c.lineJoin = "round"; c.stroke(path);
   }
@@ -71,7 +75,7 @@ function create(spec) {
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     // Shadow of both blocks on the table.
     ctx.fillStyle = env.color("--xp-shadow");
-    ctx.fill(face([WEST - 5, SOUTH - 7, -THICK], [8, SOUTH - 7, -THICK], [8, NORTH, -THICK], [WEST - 5, NORTH, -THICK]));
+    ctx.fill(face([WEST - 8, SOUTH - 9, -THICK], [8, SOUTH - 9, -THICK], [8, NORTH, -THICK], [WEST - 8, NORTH, -THICK]));
     ctx.fill(face([8, SOUTH - 7 + km, -THICK], [EAST + 12, SOUTH - 7 + km, -THICK], [EAST + 12, NORTH + km, -THICK], [8, NORTH + km, -THICK]));
 
     ctx.drawImage(env.layer("east", eastBox, (c) => {
@@ -115,10 +119,29 @@ function create(spec) {
     }
 
     ctx.drawImage(env.layer("west", view, (c) => {
-      wall(c, env, [WEST, NORTH], [WEST, SOUTH], THICK, 0.3);
-      wall(c, env, [WEST, SOUTH], [0, SOUTH], THICK, 0.06);
-      top(c, env, westTop, "--xp-plate-a", "--xp-plate-a-deep");
+      wall(c, env, [WEST, NORTH], SUEZ[1], THICK, 0.3);
+      wall(c, env, SUEZ[1], SUEZ[0], THICK, 0.24);
+      wall(c, env, SUEZ[0], [0, SOUTH], THICK, 0.06);
+      top(c, env, westTop, "--xp-plate-a", "--xp-plate-a-deep", () => {
+        const sea = shape(MED.map(([e, n]) => P(e, n)));
+        c.fillStyle = env.color("--xp-basin-light"); c.fill(sea);
+        c.strokeStyle = env.color("--xp-plate-edge"); c.lineWidth = 1.2; c.stroke(sea);
+      });
     }), ...view);
+
+    // The Gulf of Suez, then Africa in front of it.
+    const [ae, an] = PART.map((v) => v * ramp(km, 6, SLIP)), away = ([e, n], z) => [e + ae, n + an, z];
+    if (km > 7) {
+      ctx.fillStyle = env.color("--xp-basin");
+      ctx.fill(face([...SUEZ[0], -10], away(SUEZ[0], -10), away(SUEZ[0], -THICK), [...SUEZ[0], -THICK]));
+      ctx.fillStyle = env.color("--xp-basin-light");
+      ctx.fill(face([...SUEZ[0], -10], [...SUEZ[1], -10], away(SUEZ[1], -10), away(SUEZ[0], -10)));
+    }
+    const [ax0, ay0] = P(0, SOUTH), [ax1, ay1] = P(ae, SOUTH + an);
+    ctx.drawImage(env.layer("africa", [-40, 0, W, H], (c) => {
+      wall(c, env, [WEST, SOUTH], SUEZ[0], THICK, 0.06);
+      top(c, env, africaTop, "--xp-plate-c", "--xp-plate-c-deep");
+    }), -40 + ax1 - ax0, ay1 - ay0, W, H);
     ctx.restore();
 
     // The slip, on the table: from where the south face of the east block stood to where it stands now.
@@ -144,16 +167,29 @@ function create(spec) {
     const [tx, ty] = P(faultE(1) - 34, COPPER_N), [fx, fy] = P(faultE(1) + 34, COPPER_N + km);
     env.label(ctx, L.timna, tx - 8, ty + 5, { ...ink, align: "right", size: 15 });
     env.label(ctx, L.feinan, fx + 8, fy + 5, { ...ink, align: "left", size: 15 });
-    const [wx, wy] = P(-122, 92), [ex, ey] = P(12, 268 + km);
+    const [wx, wy] = P(-134, 88), [ex, ey] = P(28, 322 + km);
     env.label(ctx, L.west, wx, wy, { ...ink, size: 14 });
     env.label(ctx, L.east, ex, ey, { ...ink, size: 15 });
+    const [px, py] = P(-226 + ae, -104 + an), [mx0, my0] = P(-226, 268);
+    env.label(ctx, L.africa, px, py, { ...ink, size: 14 });
+    env.label(ctx, L.med, mx0, my0, { color: "--xp-on-basin", halo: null, size: 13, weight: 700 });
+    const suez = ramp(km, 48, 66);
+    if (suez > 0) {
+      const [sx, sy] = P(SUEZ[0][0] + (SUEZ[1][0] - SUEZ[0][0]) * 0.72, SUEZ[0][1] + (SUEZ[1][1] - SUEZ[0][1]) * 0.72);
+      ctx.globalAlpha = suez;
+      env.label(ctx, L.suez, sx + 13 * env.unit, sy - 3 * env.unit, { ...ink, size: 12, weight: 700, rotate: 1.06 });
+      ctx.globalAlpha = 1;
+    }
     // Each hole has its name on the west block, beside it, once it is open.
     const named = ramp(km, 48, 66);
     if (named > 0) {
       ctx.globalAlpha = named;
       for (const [i, { n, water, key }] of STEPS.entries()) {
         const [x, y] = P(faultE(i + 1), n + ((water[0] + water[1]) / 2 - n) * open);
-        env.label(ctx, L[key], x - 9, y + 5, { ...ink, align: "right", size: key === "sea" ? 16 : 14 });
+        if (key === "kinneret") { // The shore of the Mediterranean is close there: its name stands east of it.
+          const [kx, ky] = P(faultE(i), n + ((water[0] + water[1]) / 2 - n) * open);
+          env.label(ctx, L[key], kx + 8, ky + 5, { ...ink, align: "left", size: 14 });
+        } else env.label(ctx, L[key], x - 9, y + 5, { ...ink, align: "right", size: key === "sea" ? 16 : 14 });
       }
       ctx.globalAlpha = 1;
     }
@@ -165,7 +201,7 @@ function create(spec) {
   return {
     draw,
     // The handle sits on the south edge of the east block and slides with it.
-    handle: (km) => P(48, 175 + km),
+    handle: (km) => P(48, 130 + km),
     drag: (point, start) => start.value + ((point.x - start.point.x) * mx + (point.y - start.point.y) * my) / (mx * mx + my * my),
   };
 }

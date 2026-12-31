@@ -2,18 +2,19 @@
 # requires-python = ">=3.15"
 # dependencies = ["playwright==1.64.1", "Pillow==13.0.0"]
 # ///
-"""Redraw Bourcart's plan (fig-a36-02) so that it can be read: replacements/p292-x1134-redrawn.jpg.
+"""Redraw Bourcart's plan (fig-a36-02) in Hebrew, so that it can be read. The original sketch stays one tab away.
 
 The printed scan is 709 px wide and blurred; no better public copy was found (2026-12-30; the original is in the
 Central Zionist Archives). Every line is traced by hand on the scan, at twice its size: coordinates below are pixels of
-that enlargement. Names, levels, notes and the address are his, in German, with a Hebrew name under each place. Added: the Hebrew, the
-colours and the key. A "?" marks what the scan does not show for certain: the word at Jericho, the words along the tunnel
-and the second part of his name. The horse powers are blank in his table.
-Read from the handwriting: levels +2, -202, -210, -290, -360, -394 m; three power stations with falls of 204, 210 and
-150 m (these fit the levels); three pumping stations and reservoirs for fresh water; the raised Dead Sea (dotted).
+that enlargement. Names, levels and notes are his, translated from German; the colours are added. A "?" marks what the
+scan does not show for certain. Read from the handwriting: levels +2, -202, -210, -290, -360, -394 m; three power
+stations with falls of 204, 210 and 150 m (these fit the levels); the horse powers are blank in his table.
+Writes: replacements/p292-x1134-redrawn.jpg (the map and the notes, for the EPUB), site/media/old-maps/fig-a36-02-he.webp
+(the map alone) and site/map-views/fig-a36-02.json (the notes as text, for the web edition).
 Usage: uv run scripts/bourcart_redraw.py
 """
 import io
+import json
 from pathlib import Path
 
 from PIL import Image
@@ -21,7 +22,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "replacements" / "p292-x1134-redrawn.jpg"
-X0, Y0, W, H = 0, -96, 860, 1370  # The enlargement, with more room at the top: typed notes need more height than his.
+X0, Y0, W, H = 0, 268, 860, 1000  # The part of the enlargement with the map.
 
 COAST = [(390, 270), (396, 308), (376, 345), (346, 400), (326, 450), (318, 490), (300, 522), (286, 560), (277, 594), (262, 580), (250, 588),
          (244, 606), (240, 640), (226, 690), (212, 750), (190, 820), (166, 875), (150, 910), (125, 946), (95, 980), (58, 1010)]
@@ -46,16 +47,12 @@ STATIONS = [
     ((326, 660), (390, 668), [(276, 644, 308, 650), (266, 684, 306, 667), (290, 728, 311, 686), (314, 704, 320, 748), (336, 676, 350, 716)]),
     ((320, 774), (387, 773), [(264, 716, 311, 760), (272, 765, 302, 769), (252, 802, 306, 783), (292, 836, 313, 792), (312, 850, 317, 812), (330, 790, 342, 824), (334, 760, 350, 750)]),
     ((306, 898), (364, 894), [(236, 858, 290, 888), (220, 903, 288, 901), (238, 984, 292, 914), (294, 1010, 292, 976)])]
-NOTES = [  # His notes, line by line: x, y, text.
-    (84, -52, "1°"), (118, -52, "Zwischen den 2 Seen oberhalb Tiberias, Fallhöhe"), (84, -22, "2°"), (118, -22, "bei Kerak durch den Tunnel Haipha"),
-    (84, 8, "3°"), (118, 8, "″  Jericho (Meerwasser)"), (72, 38, "PW"), (118, 38, "3 Pumpwerke für <tspan text-decoration='underline'>Süsswasser</tspan>"),
-    (84, 68, "R"), (118, 68, "3 Reservoirs"),
-    (560, -22, "″"), (560, 8, "″"), (612, -52, "204 m · ca"), (612, -22, "210 m · ″"), (612, 8, "150 m · ″"), (585, 40, "zusammen ca"),
-    (806, -52, "HP"), (812, -22, "″"), (812, 8, "″"), (806, 40, "HP"),
-    (118, 104, "Vergrösserung des Todten Meeres durch Erhöhung des Niveau's um 20–50 m."),
-    (452, 144, "Im Jordan wird nur noch Meerwasser"), (452, 172, "herunterfliessen, das zum grossen"), (452, 200, "Theil verdünsten wird."),
-    (452, 236, "Verdünstungsfläche des gegenwärtigen"), (452, 264, "T. Meeres = 75 × 11 km; des"), (452, 292, "vergrösserten T. M. = 100 × 13 km."),
-    (560, 340, "Zuleitung des <tspan text-decoration='underline'>Flusses</tspan> (bei"), (560, 368, "Gadara) in den Tiberiasfluss."), (704, 540, "Absperrung des"), (704, 566, "Tiberiassees")]
+NOTES = [  # Mark, note. The marks 1-3, pump, tunnel and raised are signs on the map.
+    ("1", "תחנת כוח בין שני האגמים שמעל טבריה, מפל של 204 מ'"), ("2", "תחנת כוח ליד כרכ (בית ירח), דרך המנהרה מחיפה, מפל של 210 מ'"), ("3", "תחנת כוח ליד יריחו, במי ים, מפל של 150 מ'"),
+    ("tunnel", "מנהרה מחיפה"), ("pump", "שלוש משאבות ושלושה מאגרים למים מתוקים"),
+    ("raised", "ים המלח המוגדל: המפלס יעלה ב־20 עד 50 מ', ושטח האידוי יגדל מ־75 על 11 ק\"מ ל־100 על 13 ק\"מ"),
+    ("", "בירדן יזרמו רק מי ים, שרובם יתאדו."), ("", "הנהר שליד גדר (הירמוך) יוטה אל נהר טבריה, והכנרת תיסכר."),
+    ("", "הספק התחנות בכוחות סוס נשאר ריק בסקיצה."), ("", "על החתום: מ' בורקארט, מהנדס, רחוב בלכן 2, קולמר.")]
 
 
 def path(points: list[tuple[float, float]], close: bool = False) -> str:
@@ -68,13 +65,12 @@ def path(points: list[tuple[float, float]], close: bool = False) -> str:
     return d + ("Z" if close else "")
 
 
-def name(x: float, y: float, german: str, hebrew: str, anchor: str = "start", size: int = 25) -> str:
-    return (f'<text x="{x}" y="{y}" text-anchor="{anchor}" class="de" font-size="{size}">{german}</text>'
-            + (f'<text x="{x}" y="{y + size * 0.98:.0f}" text-anchor="{anchor}" class="he" font-size="{size - 3}">{hebrew}</text>' if hebrew else ""))
+def name(x: float, y: float, text: str, anchor: str = "middle", size: int = 32) -> str:
+    return f'<text x="{x}" y="{y}" text-anchor="{anchor}" class="he" font-size="{size}">{text}</text>'
 
 
 def level(x: float, y: float, at: tuple[float, float], value: str) -> str:
-    return f'<path class="tick" d="M{at[0]} {at[1]}L{x - 6} {y - 8}"/><text x="{x}" y="{y}" class="level">{value} m</text>'
+    return f'<path class="tick" d="M{at[0]} {at[1]}L{x - 6} {y - 8}"/><text x="{x}" y="{y}" class="level">{value}</text>'
 
 
 def drawing() -> str:
@@ -89,8 +85,6 @@ def drawing() -> str:
 <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(48)"><path d="M0 0V7" stroke="#17616b" stroke-width="2.6"/></pattern></defs>
 <rect x="{X0}" y="{Y0}" width="{W}" height="{H}" fill="#fbf8f1"/>
 <path d="{path(COAST)}L0 1050V270Z" style="fill:#dcebec"/>
-{"".join(f'<text x="{x}" y="{y}" class="note">{s}</text>' for x, y, s in NOTES)}
-<path class="rule" d="M700 18H840"/><path class="coast" d="{path(COAST)}"/>
 {"".join(f'<path class="river" d="{path(r)}"/>' for r in RIVERS)}
 <path class="lake" d="{path(KINNERET, True)}"/><circle class="lake" cx="441" cy="534" r="12"/>
 <path class="lake" d="{path(DEAD_SEA, True)}"/><path d="{path(DEAD_SEA, True)}" style="fill:url(#hatch)"/>
@@ -100,42 +94,47 @@ def drawing() -> str:
 <path class="tunnel" d="M280 598L392 655"/>
 {spokes}{power}
 <circle cx="190" cy="822" r="6" fill="#1b1a17"/>
-{name(40, 420, "Mittelländisches", "", "start", 27)}{name(40, 450, "Meer", "הים התיכון", "start", 27)}
-{name(266, 566, "Haipha", "חיפה", "end")}{name(176, 816, "Jafa", "יפו", "end")}
-<circle cx="310" cy="918" r="6" fill="#1b1a17"/>{name(352, 950, "Jerusalem", "ירושלים", "end")}{name(352, 846, "Jericho (?)", "יריחו", "end", 21)}
-<text x="298" y="592" transform="rotate(27 298 592)" class="de" font-size="19">Tunnel [?]</text>
-{name(462, 574, "Tiberias See", "הכנרת")}{name(470, 1052, "Todtes Meer", "ים המלח", "start", 29)}
-{level(500, 528, (456, 532), "+2")}
-<text x="566" y="602" class="level">−202 m</text>
-{level(446, 692, (412, 666), "−210")}{name(446, 720, "Kerak", "")}
-{level(470, 842, (412, 836), "−290")}{level(470, 890, (412, 880), "−360")}{level(470, 1014, (430, 1000), "−394")}
-<text x="850" y="880" text-anchor="end" class="de" font-size="24">M. Bourcart-[?], Ingr.</text><text x="850" y="908" text-anchor="end" class="note">2 Belchenstrasse, Colmar</text>
-<g transform="translate(520 1120)"><path class="raised" d="M0 0H46"/><text x="58" y="7" class="key">ים המלח המוגדל</text>
-<circle class="power" cx="23" cy="38" r="13"/><text class="n" x="23" y="45">1</text><text x="58" y="45" class="key">תחנת כוח</text>
-<circle class="station" cx="23" cy="76" r="8"/><text x="58" y="83" class="key">משאבה ומאגר מים מתוקים</text>
-<path class="tunnel" d="M0 114H46"/><text x="58" y="121" class="key">מנהרה מחיפה</text></g>
+{name(170, 440, "הים התיכון", size=36)}{name(214, 566, "חיפה")}{name(128, 822, "יפו")}{name(262, 958, "ירושלים")}{name(300, 846, "יריחו (?)", size=26)}
+{name(524, 590, "הכנרת")}{name(470, 726, "כרכ (בית ירח)", "start", 26)}{name(560, 1062, "ים המלח", size=40)}
+{level(500, 528, (456, 532), "+2")}<text x="576" y="590" class="level">−202</text>
+{level(446, 692, (412, 666), "−210")}{level(470, 842, (412, 836), "−290")}{level(470, 890, (412, 880), "−360")}{level(470, 1014, (430, 1000), "−394")}
 </svg>"""
 
 
+STYLE = """@font-face{font-family:B;src:url('%s');font-weight:100 500}@font-face{font-family:B;src:url('%s');font-weight:600 900}
+body{margin:0;background:#fbf8f1} text,dl{font-family:B,'Liberation Sans',Arial,sans-serif} text{paint-order:stroke;stroke:#fbf8f1;stroke-width:6px;stroke-linejoin:round}
+.he{fill:#1b1a17;font-weight:700;direction:rtl} .level{font-size:27px;font-weight:700;fill:#17616b;direction:ltr} .n{font-size:20px;font-weight:700;fill:#fff;text-anchor:middle;stroke:none}
+path{fill:none;stroke-linecap:round;stroke-linejoin:round} .coast{stroke:#1b1a17;stroke-width:5} .river{stroke:#17616b;stroke-width:3.2} .link{stroke:#8f3f22;stroke-width:4}
+.lake{fill:#bfe0e1;stroke:#17616b;stroke-width:3} .raised{stroke:#17616b;stroke-width:3.4;stroke-dasharray:1 8}
+.canal{stroke:#8f3f22;stroke-width:9} .canal-in{stroke:#fbf8f1;stroke-width:3.6} .tunnel{stroke:#8f3f22;stroke-width:5;stroke-dasharray:11 8}
+.pipe{stroke:#8f3f22;stroke-width:4} .spread{stroke:#1b1a17;stroke-width:2.6} .station{fill:#fbf8f1;stroke:#8f3f22;stroke-width:4} .power{fill:#8f3f22} .tick{stroke:#17616b;stroke-width:1.8}
+dl{display:grid;grid-template-columns:70px 1fr;gap:20px 24px;margin:0;padding:50px 90px 80px;direction:rtl;font-size:40px;line-height:1.4;color:#1b1a17} dd{margin:0}
+dt{display:grid;place-items:center;height:56px} dt b{display:grid;place-items:center;width:52px;height:52px;border-radius:50%%;background:#8f3f22;color:#fff;font-size:30px}
+dt i{width:60px} .tunnel-i{border-top:7px dashed #8f3f22} .raised-i{border-top:7px dotted #17616b} .pump-i{box-sizing:border-box;width:36px!important;height:36px;border:7px solid #8f3f22;border-radius:50%%}"""
+
+
 def main() -> None:
-    font = next((ROOT / "fonts").glob("*ebrew*Regular*"), None) or next((ROOT / "fonts").rglob("*.ttf"), None) or next((ROOT / "fonts").rglob("*.woff2"))
-    html = f"""<style>@font-face{{font-family:B;src:url('{font.as_uri()}');font-weight:100 900}}
-body{{margin:0}} text{{font-family:B,'Liberation Sans',Arimo,Arial,sans-serif;fill:#1b1a17;paint-order:stroke;stroke:#fbf8f1;stroke-width:5px;stroke-linejoin:round}} .he{{fill:#8f3f22;font-weight:600}} .de{{font-weight:600}}
-.level{{font-size:26px;font-weight:700;fill:#17616b}} .key{{font-size:21px}} .note{{font-size:21px;font-weight:500}} .rule{{stroke:#1b1a17;stroke-width:2}} .link{{stroke:#8f3f22;stroke-width:4}} .n{{font-size:20px;font-weight:700;fill:#fff;text-anchor:middle;stroke:none}}
-path{{fill:none;stroke-linecap:round;stroke-linejoin:round}} .coast{{stroke:#1b1a17;stroke-width:5}} .river{{stroke:#17616b;stroke-width:3.2}}
-.lake{{fill:#bfe0e1;stroke:#17616b;stroke-width:3}} .raised{{stroke:#17616b;stroke-width:3.4;stroke-dasharray:1 8}}
-.canal{{stroke:#8f3f22;stroke-width:9}} .canal-in{{stroke:#fbf8f1;stroke-width:3.6}} .tunnel{{stroke:#8f3f22;stroke-width:5;stroke-dasharray:11 8}}
-.pipe{{stroke:#8f3f22;stroke-width:4}} .spread{{stroke:#1b1a17;stroke-width:2.6}} .station{{fill:#fbf8f1;stroke:#8f3f22;stroke-width:4}}
-.power{{fill:#8f3f22}} .tick{{stroke:#17616b;stroke-width:1.8}}</style>{drawing()}"""
+    style = STYLE % tuple((ROOT / "fonts" / f"NotoSansHebrew-{w}.ttf").as_uri() for w in ("Regular", "Bold"))
+    marks = lambda m: f"<b>{m}</b>" if m.isdigit() else f'<i class="{m}-i"></i>' if m else ""
+    notes = "".join(f"<dt>{marks(m)}</dt><dd>{text}</dd>" for m, text in NOTES)
     page_file = ROOT / "work" / "bourcart.html"
     page_file.parent.mkdir(exist_ok=True)
-    page_file.write_text(html, encoding="utf-8")
+    page_file.write_text(f"<meta charset=utf-8><style>{style}</style><div id=map>{drawing()}</div><dl>{notes}</dl>", encoding="utf-8")
     with sync_playwright() as p:
         exe = sorted(Path.home().glob(".cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell"))
         page = p.chromium.launch(executable_path=str(exe[-1]) if exe else None).new_page(viewport={"width": W * 2, "height": H * 2})
         page.goto(page_file.as_uri())
         page.wait_for_timeout(500)
-        Image.open(io.BytesIO(page.screenshot())).convert("RGB").save(OUT, quality=85, optimize=True)
+        Image.open(io.BytesIO(page.screenshot(full_page=True))).convert("RGB").save(OUT, quality=85, optimize=True)
+        media = ROOT / "site" / "media" / "old-maps"
+        media.mkdir(parents=True, exist_ok=True)
+        Image.open(io.BytesIO(page.locator("#map svg").screenshot())).convert("RGB").save(media / "fig-a36-02-he.webp", quality=88, method=6)
+    views = []
+    for tab, file, more in (("השרטוט בעברית", "fig-a36-02-he.webp", {"notes": NOTES, "note": "צויר מחדש במהדורה זו לפי הסקיצה, עם תרגום כל ההערות מגרמנית. הגבהים במטרים ביחס לפני הים."}),
+                            ("הסקיצה המקורית", "fig-a36-02-sketch.webp", {"note": "מקס בורקארט, 1899, מכתבים לת' הרצל, הארכיון הציוני המרכזי. הסריקה כפי שנדפסה בספר."})):
+        with Image.open(media / file) as im:
+            views.append({"tab": tab, "image": f"site/media/old-maps/{file}", "width": im.width, "height": im.height, **more})
+    (ROOT / "site" / "map-views" / "fig-a36-02.json").write_text(json.dumps({"figure": "fig-a36-02", "title": "תכניתו של בורקארט, 1899", "views": views}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)} {OUT.stat().st_size // 1000} kB")
 
 
