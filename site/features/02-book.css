@@ -50,7 +50,7 @@
 /* The hero shows the cover, title and author, so the printed cover, blank pages and back cover stay out of the flow.
    The title page moves to the footer credits at build time. */
 .book > .doc:is([data-kind="cover"], [data-kind="blank"], [data-kind="backcover"]), .book > .doc:has(> nav#toc) { display: none; }
-.book [data-epub-type="pagebreak"] { display: none; }
+.book [data-epub-type="pagebreak"]:not(.pb-target) { display: none; } /* A jump gives its target a box (jumpTarget in 00-core.js). */
 .book p { margin: 0 0 1.2em; text-indent: 0; text-wrap: pretty; }
 .book a[role="doc-noteref"] { color: var(--accent); font-family: var(--sans); font-weight: 600; }
 

@@ -99,29 +99,25 @@ function position() {
 }
 // Place an element `dy` pixels below the jump line. Off-screen chapters render lazily (content-visibility), so their
 // height is only an estimate until they come near: scrollIntoView renders the target first (scroll-padding-top in
-// 00-base.css equals jumpOffset()), and a second pass on the next frames corrects any shift that rendering caused.
+// 00-base.css equals jumpOffset()). A page can still move its target after that: a late font, or a figure above that
+// comes near and swaps its printed image for the live view. So hold the target in place until the page has settled or
+// the reader takes over. Only the last jump holds.
+const SETTLE_MS = 1500;
+let releaseHold = () => {};
 function placeAtJumpLine(el, dy = 0) {
+  releaseHold();
   finishSizing(el);
   el.scrollIntoView({ block: "start", behavior: "instant" });
   if (dy) scrollBy({ top: -dy, behavior: "instant" });
-  const correct = () => {
-    const off = el.getBoundingClientRect().top - jumpOffset() - dy;
-    if (Math.abs(off) > 2) scrollBy({ top: off, behavior: "instant" });
-  };
-  requestAnimationFrame(() => { correct(); requestAnimationFrame(correct); });
-}
-// A page that still loads can move its target after those two frames (a late font, a figure above that changes height).
-// On arrival, hold the target at the jump line until the page has settled or the reader takes over.
-const SETTLE_MS = 1500;
-function holdAtJumpLine(el) {
   const until = performance.now() + SETTLE_MS, input = ["wheel", "touchstart", "pointerdown", "keydown"];
   let held = true;
   const release = () => { held = false; for (const type of input) removeEventListener(type, release, true); };
+  releaseHold = release;
   for (const type of input) addEventListener(type, release, { capture: true, passive: true });
   const hold = () => {
     if (!held) return;
-    if (performance.now() > until) { release(); return; }
-    const off = el.getBoundingClientRect().top - jumpOffset();
+    if (performance.now() > until || !el.checkVisibility()) { release(); return; }
+    const off = el.getBoundingClientRect().top - jumpOffset() - dy;
     if (Math.abs(off) > 2) scrollBy({ top: off, behavior: "instant" });
     requestAnimationFrame(hold);
   };
@@ -130,17 +126,37 @@ function holdAtJumpLine(el) {
 function restorePosition(state) {
   const block = state.anchor && document.getElementById(state.anchor);
   if (block) placeAtJumpLine(block, state.dy);
-  else { finishSizing(); scrollTo({ top: state.y, behavior: "instant" }); }
+  else { releaseHold(); finishSizing(); scrollTo({ top: state.y, behavior: "instant" }); }
 }
 function scrollToElement(el) {
   placeAtJumpLine(el);
+}
+// A printed page starts at an empty marker, often in the middle of a paragraph. Markers have no box, so they cannot
+// change the layout of the text; the one that a jump goes to gets one (.pb-target in 02-book.css). A page that the web
+// edition leaves out (a blank page, the cover) gives way to the next page that shows, or after the last one to the page before.
+const PAGE_MARK = '[data-epub-type="pagebreak"]';
+function jumpTarget(id) {
+  const el = document.getElementById(id);
+  if (!el?.matches(PAGE_MARK)) return el;
+  const marks = [...document.querySelectorAll(PAGE_MARK)], at = marks.indexOf(el);
+  for (const mark of [...marks.slice(at), ...marks.slice(0, at).reverse()]) {
+    mark.classList.add("pb-target");
+    if (mark.checkVisibility()) return mark;
+    mark.classList.remove("pb-target");
+  }
+  return el;
+}
+// What to highlight for a jump target: a page marker is empty, so the block of text that holds or follows it.
+function highlightBlock(el) {
+  if (!el.matches(PAGE_MARK)) return el;
+  return el.closest("p, li, td, th, figcaption, blockquote, h1, h2, h3, h4") ?? el.nextElementSibling ?? el;
 }
 
 // Jump to an element: one new history entry. From inside overlays, the jump replaces the top overlay's entry,
 // so Back returns to where the reader was before opening it. options.marks: text to highlight at the target;
 // options.from: the link followed, highlighted again when the reader comes back.
 function goTo(id, options = {}) {
-  const el = document.getElementById(id);
+  const el = jumpTarget(id);
   if (!el) return;
   const from = options.from?.closest?.(".book [id], #places [id]");
   const back = from && !from.closest("dialog, [popover]") ? { id: from.id, marks: [options.from.textContent.trim()].filter(Boolean) } : null;
@@ -156,7 +172,7 @@ function goTo(id, options = {}) {
     history.pushState(entry, "", `#${id}`);
   }
   scrollToElement(el);
-  highlight(el, entry.marks);
+  highlight(highlightBlock(el), entry.marks);
   if (!el.matches("a, button, input, [tabindex]")) el.setAttribute("tabindex", "-1");
   el.focus({ preventScroll: true });
   history.replaceState({ ...history.state, ...position() }, "");
@@ -248,10 +264,10 @@ addEventListener("popstate", (e) => {
   for (const id of before.toReversed()) if (!want.includes(id)) closeOverlayElement(byId(id));
   for (const id of want) if (!before.includes(id)) overlayOpeners[id]?.();
   if (changed) return; // Opening or closing an overlay leaves the page where it is.
-  const target = state.target && document.getElementById(state.target);
+  const target = state.target && jumpTarget(state.target);
   if (typeof state.y === "number") restorePosition(state);
   else if (target) scrollToElement(target);
-  const mark = state.back?.id ? { el: document.getElementById(state.back.id), marks: state.back.marks } : target ? { el: target, marks: state.marks ?? [] } : null;
+  const mark = state.back?.id ? { el: document.getElementById(state.back.id), marks: state.back.marks } : target ? { el: highlightBlock(target), marks: state.marks ?? [] } : null;
   if (mark?.el) highlight(mark.el, mark.marks);
 });
 // Keep the current entry's scroll position up to date, without adding entries.
@@ -323,10 +339,9 @@ if (document.fonts.status !== "loaded") document.fonts.ready.then(sizeDocumentsI
   const state = history.state;
   if (typeof state?.y === "number") restorePosition(state);
   else if (location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)))) {
-    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const el = jumpTarget(decodeURIComponent(location.hash.slice(1)));
     scrollToElement(el);
-    holdAtJumpLine(el);
-    highlight(el);
+    highlight(highlightBlock(el));
   }
   history.replaceState({ overlays: [], target: null, marks: [], back: null, ...state, ...position() }, "");
   if (state?.overlays?.length) history.replaceState({ ...history.state, overlays: [] }, ""); // Overlays do not survive a reload.
