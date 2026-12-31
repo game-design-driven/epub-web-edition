@@ -97,5 +97,6 @@
     "level": {
       "file": "data/dead-sea-level.json"
     }
-  }
+  },
+  "explain": true
 }

@@ -197,7 +197,6 @@ const faded = (ctx, alpha, draw) => { if (alpha <= 0) return; ctx.save(); ctx.gl
 
 const DS_H = 528;
 explorableKit.kinds["dead-sea"] = {
-  layout: "map",
   view: [0, 0, W, DS_H + STRIP],
   valueParts(year, spec) {
     return { num: String(Math.round(year)), unit: "", note: metres(deadSeaLevel(Math.round(year), spec), 1) };
@@ -288,7 +287,6 @@ function deadSeaLevel(year, spec) {
 }
 
 explorableKit.kinds.lisan = {
-  layout: "map",
   view: [0, 0, W, 540 + STRIP],
   valueParts(value, spec) {
     if (value > -0.05) return { num: spec.texts.now, unit: "", note: metres(lisanLevel(value, spec)) };

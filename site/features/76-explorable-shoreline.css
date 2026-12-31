@@ -1,4 +1,4 @@
-/* Shoreline maps (76-explorable-shoreline.js) and the modern side of the old maps (79-explorable-old-map.js).
+/* Shoreline maps (76-explorable-shoreline.js).
    --xp-map-tone is multiplied into the light relief image: white in light mode, a night tone in dark mode. */
 :root {
   --xp-map-tone: #ffffff; --xp-shallow: #4fa3a3; --xp-deep: #0f5c63; --xp-foam: #f7fbf8; --xp-on-water: #ffffff;

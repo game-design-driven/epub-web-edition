@@ -2,7 +2,7 @@
 # requires-python = ">=3.15"
 # dependencies = ["matplotlib==3.11.2", "numpy==2.5.4", "Pillow==13.0.0"]
 # ///
-"""Build the "old map and today" view of two maps of chapter a07 (site/explorables/fig-a07-0{5,7}.json, kind old-map).
+"""Build the "old map and today" view of two maps of chapter a07 (the input of map_views.py).
 
 The old map is the picture: upright and still, as printed. A map of today, made in its frame, fades in on the same ground:
 1. Places named on the old map are read by eye on the release image (pixel of the symbol, or the middle of the name when
@@ -20,7 +20,7 @@ Sources:
   are in book.toml and NOTICE.md. The web build serves them as book/OEBPS/images/<name>.
 
 Usage: uv run scripts/old_maps.py   (needs the release EPUB tree; run scripts/check.py once first)
-Writes site/explorables/<figure>.json and site/data/old-map-<figure>.json (the relief).
+Writes work/oldmaps/<figure>.json and work/oldmaps/old-map-<figure>.json (the relief). Then run scripts/map_views.py.
 Known limit: kilometres come from a flat projection around 31.5 N (equirectangular). Over these frames (up to 200 km)
 the error is under 1%, far below the residuals. Revisit if a fitted map covers more than about 300 km.
 """
@@ -37,8 +37,7 @@ from map_common import (DEM_NOTICE, DEM_PIXELS_PER_DEGREE, ROOT, download, km_pe
 from shoreline_maps import DEM_SOURCE, WIDE, tinted, webp, wide_heights
 
 IMAGES = ROOT / "epub-src-release" / "OEBPS" / "images"
-DATA = ROOT / "site" / "data"
-OUT = ROOT / "site" / "explorables"
+OUT = DATA = ROOT / "work" / "oldmaps"  # map_views.py reads them.
 WIKIDATA = ROOT / "work" / "wikidata"
 LAT0, LON0 = 31.5, 35.5
 KM_PER_DEG_LAT = 110.574

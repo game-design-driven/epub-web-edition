@@ -9,7 +9,6 @@
 //   view: [x, y, width, height]                   drawing units shown in the canvas (a spec's own "view" wins)
 //   valueParts(value, spec) -> {num, unit, note} the value as text: a number (fixed decimals), its unit and an
 //                                                optional note. Each part sits in a fixed-width slot, so nothing moves.
-//   layout?: "map"                               a map: the picture as large as the screen allows, no text beside it
 //   animated?: true                              water and salt move slowly: env.time runs (FLOW_FPS frames a second at most)
 //   create(spec, env) -> {                       prepares fixed shapes once
 //     draw(ctx, value, env) -> summary string    draws one frame in drawing units. The summary is "headline\nsentence":
@@ -273,9 +272,8 @@ async function setUp(figure, box) {
     li.append(el("span", `xp-swatch xp-swatch-${item.swatch}`), item.label);
     legend.append(li);
   }
-  box.classList.toggle("xp-map", kind.layout === "map");
-  box.classList.toggle("xp-tall", kind.layout !== "map" && vh > 0.85 * vw);
-  figure.style.setProperty("--xp-fit", (vw / vh).toFixed(4)); // Width of the picture for its height (72-explorables.css, maps).
+  box.classList.toggle("xp-quiet", !spec.explain); // The picture and its headline say it all; the rest is behind the "i".
+  figure.style.setProperty("--xp-fit", (vw / vh).toFixed(4)); // Width of the picture for its height (72-explorables.css).
   box.prepend(head, stage, ...(legend.childElementCount ? [legend] : []), controls, readout, live);
   box.hidden = false;
 
@@ -338,8 +336,6 @@ async function setUp(figure, box) {
     }
   }
   handle.hidden = !scene.handle;
-  // A press on a map opens its printed image in the figure viewer.
-  if (kind.zoom) canvas.addEventListener("click", () => figure.querySelector(":scope > img").click());
   let followUp = 0, gripWay = NaN;
   const arrows = grip.querySelector("svg");
   function paint(v) {
@@ -498,7 +494,7 @@ async function setUp(figure, box) {
     const width = stage.clientWidth;
     if (!width) return;
     scale = width / vw;
-    env.unit = 1 / scale;
+    env.unit = clamp(scale * 0.8, 1, 1.3) / scale; // Names grow a little with a large picture.
     env.pixel = scale * (devicePixelRatio || 1);
     const dpr = devicePixelRatio || 1;
     canvas.width = Math.round(width * dpr);

@@ -45,7 +45,7 @@
   --xp-pad: clamp(1rem, 3vw, 1.5rem); font-family: var(--sans); padding: var(--xp-pad);
   border: 1px solid var(--rule); border-radius: 18px; background: var(--paper);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 40px -26px var(--xp-shadow);
-  contain: layout style; /* Not paint: a map's slider sticks to the screen. Changes inside the card do not lay out or paint the rest of the book. */
+  contain: layout style; /* Changes inside the card do not lay out or paint the rest of the book. */
 }
 @media (max-width: 40rem) { .book figure.has-explorable > :is(.explorable, .view-toggle) { margin-inline: 0.75rem; } }
 .xp-head { margin-bottom: 0.9rem; }
@@ -144,16 +144,7 @@
 .xp-play:not(.playing) .xp-icon-pause, .xp-play.playing .xp-icon-play { display: none; }
 .xp-readout { font-variant-numeric: tabular-nums; margin: 0.4rem 0 0; font-size: 1rem; line-height: 1.6; color: var(--ink); min-height: 6.4em; }
 @media (min-width: 40rem) { .xp-readout { min-height: 3.2em; } }
-/* A tall drawing (vh > 0.85 vw) on a wide screen: the words stand beside the picture, the control runs under both. */
-@media (min-width: 48rem) {
-  .xp-tall { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: auto 1fr; column-gap: calc(var(--xp-pad) * 1.2); }
-  .xp-tall > * { grid-column: 1 / -1; }
-  .xp-tall > :is(.xp-head, .xp-readout) { grid-column: 1; }
-  .xp-tall > .xp-head { grid-row: 1; }
-  .xp-tall > .xp-readout { grid-row: 2; min-height: 8em; font-size: 1.0625rem; }
-  .xp-tall > .xp-stage { grid-column: 2; grid-row: 1 / 3; align-self: start; margin-block: calc(-1 * var(--xp-pad)) 0; margin-inline: 0 calc(-1 * var(--xp-pad)); }
-  .xp-tall .xp-headline { min-height: 3.75em; }
-}
+.xp-quiet .xp-readout { display: none; }
 /* What is simplified, and the sources: an "i" in the corner of the card, which opens a panel over the drawing. */
 .explorable { position: relative; }
 .xp-head { padding-inline-end: 2.75rem; }
@@ -178,13 +169,27 @@
 .xp-about-body p { margin: 0 0 0.6rem; }
 .xp-about-body a { color: inherit; }
 
-/* Maps: the picture is as large as the screen allows; one line over it and the slider under it. A tall map may be higher
-   than the screen: then it is 34rem wide, and its slider stays in view. Phones run it from edge to edge. */
-.book figure.has-explorable:has(> .xp-map) { --wide: min(var(--page), max(84vh * var(--xp-fit, 1), 34rem)); width: var(--wide); max-width: none; margin-inline: calc(50% - var(--wide) / 2); }
-/* A tall map is higher than the screen: its slider stays in view at the bottom while any part of the map is read. */
-.xp-map .xp-controls { position: sticky; z-index: 1; bottom: 0; margin: 0 calc(-1 * var(--xp-pad)); padding: 0.6rem var(--xp-pad) 0.3rem; background: var(--paper); }
-.xp-map .xp-headline { min-height: 1.25em; font-size: clamp(1.1rem, 4.4vw, 1.4rem); }
-.xp-map .xp-readout { display: none; }
-@media (max-width: 40rem) {
-  .book figure.has-explorable > .xp-map { margin-inline: 0; border-inline: 0; border-radius: 0; }
+/* Wide screens: the picture is as tall as the screen allows, and the words and the control stand beside it. So the whole
+   card is on the screen at once. --xp-fit is the width of the picture for its height. */
+@media (min-width: 48rem) {
+  .book figure.has-explorable {
+    --panel: 21rem; --wide: min(var(--page) - 2 * var(--gutter), var(--panel) + clamp(24rem, 100svh - 9.5rem, 54rem) * var(--xp-fit, 1));
+    width: var(--wide); max-width: none; margin-inline: calc(50% - var(--wide) / 2);
+  }
+  .explorable { display: grid; grid-template: auto 1fr auto / calc(var(--panel) - 2 * var(--xp-pad)) minmax(0, 1fr); column-gap: var(--xp-pad); overflow: clip; }
+  .explorable[hidden] { display: none; }
+  .explorable > * { grid-column: 1; }
+  .explorable > .xp-stage { grid-column: 2; grid-row: 1 / 4; align-self: start; margin-block: calc(-1 * var(--xp-pad)); margin-inline: 0 calc(-1 * var(--xp-pad)); }
+  .explorable > .xp-head { grid-row: 1; }
+  .explorable > .xp-readout { grid-row: 2; min-height: 0; font-size: 1.0625rem; }
+  .explorable > .xp-controls { grid-row: 3; align-self: end; }
+  .explorable > :is(.visually-hidden, .xp-about) { grid-row: 1; }
+  .xp-headline { min-height: 3.75em; font-size: 1.75rem; }
+  .xp-control-head { grid-column: 2; align-self: center; }
+  .xp-play { grid-row: 1; margin: 0; }
+  .xp-track { grid-column: 1 / -1; }
+  .xp-output { white-space: normal; }
+  .xp-output > * { white-space: nowrap; }
+  .xp-about > summary { inset-inline: calc(var(--panel) - 3.1rem) auto; }
+  .xp-about-body { inset-inline: 0.6rem auto; width: calc(var(--panel) + 5rem); }
 }

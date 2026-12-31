@@ -28,8 +28,6 @@ const HOLES = [
 ];
 // Outline of a hole: fixed bumps, so it looks dissolved and not drawn with a compass.
 const BUMPS = [1, 0.9, 1.06, 0.93, 1.04, 0.95, 1.07, 0.9, 1.03, 0.94, 1.05, 0.96, 1.02, 0.91, 1.06, 0.95];
-// The roof falls as three blocks: x from and to (share of the pit's half width), extra drop, final turn.
-const BLOCKS = [[-0.9, -0.32, 0, -0.1], [-0.31, 0.32, 8, 0.05], [0.33, 0.9, -5, 0.14]];
 // Bites out of the salt that stands in fresh water: x, side (0 top, 1 bottom), largest radius.
 const BITES = [[36, 0, 9], [50, 1, 8], [58, 0, 6], [126, 0, 7], [131, 1, 9], [142, 0, 5], [196, 1, 7], [198, 0, 6]];
 
@@ -192,53 +190,79 @@ function create(spec) {
     path.closePath();
     return path;
   }
+  // An open sinkhole: one funnel from the lip at the surface down to the hole in the salt, with the beds in its walls,
+  // the fallen roof as rubble on its floor, and the parasol that went down with it.
+  const STONES = Array.from({ length: 13 }, (_, k) => ({ f: ((k * 29) % 13) / 12 * 2 - 1, r: 3.4 + ((k * 17) % 7) * 0.75, turn: (k * 1.9) % 3, late: ((k * 7) % 13) / 13 }));
+  const stone = (r, k) => shape(Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2, d = r * (0.78 + 0.3 * Math.abs(Math.sin(k * 5.1 + i * 2.3))); return [Math.cos(a) * d * 1.15, Math.sin(a) * d * 0.85]; }));
   function pit(ctx, env, hole, size, p) {
-    const { x, pit: w } = hole, y0 = ground(x), deep = size.floor - 22;
-    // Behind the fallen roof: the far wall of the shaft, from daylight down to the dark.
-    ctx.fillStyle = env.gradient(`pit${x}`, 0, y0, 0, deep, [[0, "--xp-sink-wall"], [0.75, "--xp-sink-void"], [1, "--xp-sink-void"]]);
-    ctx.fill(shape([[x - w, ground(x - w) - 1.5], [x + w, ground(x + w) - 1.5], [x + w - 2, y0 + 22], [x + w + 2, size.roof], [x + w + 1, deep], [x - w - 1, deep], [x - w - 2, size.roof], [x - w + 2, y0 + 18]]));
-    const drop = size.floor - size.roof - 6;
-    BLOCKS.forEach(([a, b, more, turn], i) => {
-      const from = x + a * w, to = x + b * w, cx = (from + to) / 2, cy = (ground(cx) + size.roof) / 2;
-      const q = ramp(p, 0.08 * i, 0.84 + 0.08 * i) ** 1.4;
+    const { x, pit: w } = hole, open = ramp(p, 0.02, 0.3), floor = size.floor - 1;
+    const yl = ground(x - w - 5), yr = ground(x + w + 5), neck = (size.roof + ground(x)) / 2 + 4, belly = (size.roof + size.floor) / 2 + 3;
+    const funnel = new Path2D();
+    funnel.moveTo(x - w - 5, yl);
+    funnel.bezierCurveTo(x - w + 1, yl + 12, x - w + 2, neck - 8, x - w + 1, neck + 4);
+    funnel.bezierCurveTo(x - w - 2, size.roof + 4, x - size.half, size.roof + 8, x - size.half, belly);
+    funnel.bezierCurveTo(x - size.half, floor - 5, x - size.half * 0.55, floor, x, floor);
+    funnel.bezierCurveTo(x + size.half * 0.55, floor, x + size.half, floor - 5, x + size.half, belly);
+    funnel.bezierCurveTo(x + size.half, size.roof + 10, x + w + 2, size.roof + 6, x + w - 1, neck + 8);
+    funnel.bezierCurveTo(x + w - 2, neck - 2, x + w - 1, yr + 10, x + w + 5, yr);
+    funnel.quadraticCurveTo(x, ground(x) + 1, x - w - 5, yl);
+    funnel.closePath();
+    const width = size.half + 12;
+    ctx.save();
+    ctx.globalAlpha = open;
+    ctx.fillStyle = env.gradient(`pit${x}`, 0, yl, 0, floor, [[0, "--xp-sink-wall-lit"], [0.42, "--xp-sink-wall"], [0.8, "--xp-sink-void"], [1, "--xp-sink-void"]]);
+    ctx.fill(funnel);
+    ctx.clip(funnel);
+    // The beds of the ground go on around the back wall, bent like a bowl.
+    ctx.strokeStyle = env.color("--xp-sink-edge");
+    ctx.lineWidth = 1.3;
+    for (const [f, alpha] of [[0.2, 0.5], [0.42, 0.36], [0.66, 0.2]]) {
+      const y0 = yl + f * (size.roof - yl), y1 = yr + f * (size.roof - yr);
+      ctx.globalAlpha = open * alpha;
+      ctx.beginPath(); ctx.moveTo(x - width, y0); ctx.quadraticCurveTo(x, (y0 + y1) / 2 + 9, x + width, y1); ctx.stroke();
+    }
+    ctx.globalAlpha = open * 0.32; // Shade on the west wall: the light comes from the lake side.
+    ctx.fillStyle = env.color("--xp-sink-void");
+    ctx.beginPath(); ctx.moveTo(x - width, yl - 6); ctx.lineTo(x - w * 0.35, yl - 6); ctx.quadraticCurveTo(x - w * 0.75, neck, x - w * 0.6, floor); ctx.lineTo(x - width, floor); ctx.fill();
+    ctx.globalAlpha = 1;
+    // Rubble: a low heap, with stones in it and on it.
+    const heap = ramp(p, 0.45, 1), base = size.half * 0.92, high = (size.floor - size.roof) * 0.4 * heap;
+    if (heap > 0) {
+      ctx.fillStyle = env.gradient(`heap${x}`, 0, floor - 24, 0, floor, [[0, "--xp-sink-land"], [1, "--xp-sink-land-deep"]]);
+      ctx.beginPath(); ctx.moveTo(x - base, floor + 3);
+      for (let i = 0; i <= 14; i++) { const f = (i / 14) * 2 - 1; ctx.lineTo(x + f * base, floor + 1 - high * (1 - Math.abs(f) ** 1.7) - Math.sin(i * 2.4 + hole.seed) * 1.3 * heap); }
+      ctx.lineTo(x + base, floor + 3); ctx.fill();
+    }
+    STONES.forEach(({ f, r, turn, late }, k) => {
+      const q = ramp(p, 0.06 + late * 0.3, 0.62 + late * 0.38), from = ground(x + f * w) + 6, rest = floor - high * (1 - Math.abs(f) ** 1.7) * 0.9 - r * 0.2;
+      if (q <= 0) return;
       ctx.save();
-      // The loose ground crumbles as it falls: each block loses height, and its foot still lands on the floor.
-      const squash = 1 - 0.58 * ramp(p, 0.3, 0.95);
-      ctx.translate(cx, cy + (drop + more) * q + ((1 - squash) * (size.roof - ground(cx))) / 2);
-      ctx.rotate(turn * q);
-      ctx.scale(1, squash);
-      ctx.translate(-cx, -cy);
-      ctx.fillStyle = env.color("--xp-sink-land");
-      ctx.fill(shape([[from, ground(from)], [to, ground(to)], [to - 1, cy + 4], [to, size.roof - 4], [cx + 2, size.roof], [from, size.roof - 3], [from + 1, cy - 3]]));
-      ctx.strokeStyle = env.color("--xp-sink-bed");
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      for (const f of [0.3, 0.62]) { ctx.moveTo(from + 1, ground(from) + f * (size.roof - ground(from))); ctx.lineTo(to - 1, ground(to) + f * (size.roof - ground(to))); }
-      ctx.stroke();
-      ctx.strokeStyle = env.color("--xp-sink-edge");
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(from, ground(from)); ctx.lineTo(to, ground(to)); ctx.stroke();
-      if (hole === HOLES[0] && i === 1) { ctx.translate(cx, ground(cx)); ctx.scale(1, 1 / squash); ctx.rotate(0.3 * q); parasol(ctx, env); }
+      ctx.translate(x + f * (w * 0.86) * (1 - q) + f * base * 0.8 * q, from + (rest - from) * q ** 1.6);
+      ctx.rotate(turn * (1 + q * 2));
+      ctx.fillStyle = env.color(k % 3 ? "--xp-sink-land" : "--xp-sink-land-deep");
+      const s = stone(r, k);
+      ctx.fill(s);
+      ctx.strokeStyle = env.color("--xp-sink-edge"); ctx.lineWidth = 0.9; ctx.globalAlpha = 0.6; ctx.stroke(s);
       ctx.restore();
     });
-    // Loose ground heaps up around the feet of the blocks.
-    const heap = ramp(p, 0.45, 1), foot = size.floor - 2, wide = size.half * 0.74;
-    if (heap > 0) {
-      ctx.fillStyle = env.color("--xp-sink-land-deep");
-      ctx.beginPath();
-      ctx.moveTo(x - wide, foot - 9);
-      ctx.bezierCurveTo(x - wide * 0.55, foot - 22 * heap - 6, x - wide * 0.35, foot - 40 * heap, x + 2, foot - 38 * heap);
-      ctx.bezierCurveTo(x + wide * 0.4, foot - 36 * heap, x + wide * 0.6, foot - 14 * heap, x + wide, foot - 2);
-      ctx.quadraticCurveTo(x + wide * 0.4, foot + 3, x, foot + 1);
-      ctx.quadraticCurveTo(x - wide * 0.6, foot + 1, x - wide, foot - 9);
-      ctx.fill();
+    if (hole === HOLES[0]) {
+      const q = ramp(p, 0.1, 0.8), from = ground(x), rest = floor - high * 0.86;
+      ctx.save(); ctx.translate(x + 5 * q, from + (rest - from) * q ** 1.5); ctx.rotate(0.5 * q); ctx.scale(0.94, 0.94); parasol(ctx, env); ctx.restore();
     }
-    ctx.strokeStyle = env.color("--xp-sink-edge"); // The broken edges.
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x - w, ground(x - w)); ctx.lineTo(x - w + 2, y0 + 18); ctx.lineTo(x - w - 2, size.roof);
-    ctx.moveTo(x + w, ground(x + w)); ctx.lineTo(x + w - 2, y0 + 22); ctx.lineTo(x + w + 2, size.roof);
-    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = open;
+    ctx.strokeStyle = env.color("--xp-sink-edge"); // One line around it, open at the top.
+    ctx.lineWidth = 2; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.moveTo(x - w - 4, yl - 3); ctx.lineTo(x + w + 4, yr - 3); ctx.lineTo(x + w + 4, yr + 1.2); ctx.lineTo(x - w - 4, yl + 1.2); ctx.closePath(); ctx.clip("evenodd");
+    ctx.stroke(funnel);
+    ctx.restore();
+    // Sky over the opening: the line of the old surface goes.
+    ctx.save();
+    ctx.globalAlpha = open;
+    ctx.fillStyle = env.color("--xp-sink-sky");
+    ctx.beginPath(); ctx.moveTo(x - w - 4, yl - 2); ctx.quadraticCurveTo(x, ground(x) + 5, x + w + 4, yr - 2); ctx.lineTo(x + w + 4, yr - 4); ctx.lineTo(x - w - 4, yl - 4); ctx.fill();
+    ctx.restore();
   }
 
   function draw(ctx, depth, env) {
@@ -265,11 +289,13 @@ function create(spec) {
     ctx.fill();
 
     // The fresh water runs east to the lake, over, through and under the salt.
+    ctx.save();
+    { const water = new Path2D(); water.rect(0, 0, W, H); water.addPath(saltPath); ctx.clip(water, "evenodd"); }
     ctx.strokeStyle = env.color("--xp-sink-flow");
-    ctx.globalAlpha = 0.8;
-    ctx.lineWidth = 1.8;
+    ctx.globalAlpha = 0.6;
+    ctx.lineWidth = 1.5;
     ctx.lineCap = "round";
-    ctx.setLineDash([9, 15]);
+    ctx.setLineDash([7, 17]);
     ctx.lineDashOffset = reduceMotion.matches ? 0 : -((env.time * 16) % 24);
     ctx.beginPath();
     for (const f of [0.28, 0.6, 0.88]) {
@@ -281,6 +307,7 @@ function create(spec) {
     ctx.setLineDash([]);
     ctx.lineCap = "butt";
     ctx.globalAlpha = 1;
+    ctx.restore();
 
     let hidden = null, open = null; // The hole to name: the newest one still under its roof, and the first sinkhole.
     for (const hole of HOLES) {
