@@ -1432,9 +1432,9 @@ image = "p292-x1134"
 action = "replace"
 file = "replacements/p292-x1134-redrawn.jpg"
 mask = false  # The facsimile page keeps the printed sketch.
-alt = "מפה משורטטת של תכנית בורקארט: מנהרה מחיפה אל תחנת כוח ליד כרכ (בית ירח) שמדרום לכנרת, ומשם תעלה במקביל לירדן אל תחנת כוח ליד יריחו. שלוש משאבות מים מתוקים ממערב לתעלה, גובה המים לאורך הבקע, וסביב ים המלח קו מנוקד של הים המוגדל. מתחת למפה תרגום ההערות."
-note = "במהדורה זו: השרטוט צויר מחדש לפי הסקיצה של בורקארט, עם תרגום כל ההערות מגרמנית, כי הסריקה המודפסת מטושטשת. סימן שאלה מציין קריאה לא ודאית."
-reason = "The printed scan is 709 px and not readable; no better public copy found (an editorial-only stock photo may show the original, not usable). Redrawn by hand-traced coordinates, scripts/bourcart_redraw.py. The third fall is read as 150 m, which fits the levels -210 and -360."
+alt = "מפה משורטטת של תכנית בורקארט: מנהרה מחיפה אל תחנת כוח ליד כרכ (בית ירח) שמדרום לכנרת, ומשם תעלת מי ים (בכחול) במקביל לירדן אל תחנת כוח ליד יריחו. לצידה תעלת מים מתוקים מהכנרת (באדום) ושלוש תחנות שאיבה, גובה המים לאורך הבקע, וסביב ים המלח קו מנוקד של הים המוגדל. מתחת למפה תרגום ההערות."
+note = "במהדורה זו: השרטוט צויר מחדש לפי הסקיצה של בורקארט, עם תרגום כל ההערות מגרמנית, כי הסריקה המודפסת מטושטשת. הצבעים הם של בורקארט."
+reason = "The printed scan is 709 px and not readable; no better public copy found (an editorial-only stock photo may show the original, not usable). Redrawn by hand-traced coordinates, scripts/bourcart_redraw.py. Checked on 2026-12-31 against a colour scan of the sheet (Central Zionist Archives, H1/1050-20)."
 
 [[release.change]]
 image = "p043-x181"

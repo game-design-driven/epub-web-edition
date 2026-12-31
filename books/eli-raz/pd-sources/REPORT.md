@@ -106,7 +106,7 @@ Alternatives (a different photo of the same subject; open licence):
 1. First-party licence pages not read: NLI (Cloudflare), Library of Congress (403), British Library Flickr, Israel GPO terms (404). Each row says which record I read instead.
 2. NLI masters (Spencer FL45605182) need a request to NLI. That is a contact, so the user decides.
 3. Klein (1961) value for 1848 is not verified.
-4. Not found: fig-a07-02 (Peutinger redrawing), fig-a07-04 (Latin map "1584"), fig-a16 boat photos (see `matches.tsv`).
+4. Not found: fig-a07-02 (Peutinger redrawing), fig-a07-04 (Latin map "1584"; its likely source, Ortelius "Terra Sancta", found 2026-12-31), fig-a16 boat photos (see `matches.tsv`).
 
 ## Files
 
