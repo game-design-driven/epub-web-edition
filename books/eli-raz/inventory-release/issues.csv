@@ -219,7 +219,7 @@ A-0217,288,intentional-change,Correction '(Coyn & Bellier' -> '(Coyne & Bellier'
 A-0218,290,intentional-change,a35-poem1: verse set as a poem (11 lines),open
 A-0219,291,intentional-change,"Text fix ') Bourcart, 1899).' -> '(Bourcart, 1899).': Opening bracket at the start of a line before a Latin run.",open
 A-0220,291,intentional-change,Text fix 'הנורווגי 1919(Hiorth) הציע' -> 'הנורווגי Hiorth (1919) הציע': Name and year order inside a Hebrew line.,open
-A-0221,292,intentional-change,"Release: p292-x1134 replace: The printed scan is 709 px and not readable; no better public copy found (an editorial-only stock photo may show the original, not usable). Redrawn by hand-traced coordinates, scripts/bourcart_redraw.py. The third fall is read as 150 m, which fits the levels -210 and -360.",open
+A-0221,292,intentional-change,"Release: p292-x1134 replace: The printed scan is 709 px and not readable; no better public copy found (an editorial-only stock photo may show the original, not usable). Redrawn by hand-traced coordinates, scripts/bourcart_redraw.py. Checked on 2026-12-31 against a colour scan of the sheet (Central Zionist Archives, H1/1050-20).",open
 A-0222,292,intentional-change,Text fix 'להרצל) Bourcart 1899).' -> 'להרצל (Bourcart 1899).': Opening bracket before a Latin run.,open
 A-0223,293,info,p293-x1140.jpeg: no caption next to this image in print,open
 A-0224,294,intentional-change,"Text fix ') Wachs et al., 2000,' -> '(Wachs et al., 2000,': Opening bracket at the start of a line before a Latin run.",open
