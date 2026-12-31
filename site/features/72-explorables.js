@@ -546,6 +546,7 @@ async function setUp(figure, box) {
 const kinds = {}; // Filled by the drawing files, which run after this one; set-up waits for the figure to scroll near.
 for (const figure of document.querySelectorAll("figure.has-explorable")) {
   const box = figure.querySelector(":scope > .explorable");
+  const keepsPhoto = figure.classList.contains("keeps-photo"); // The photo stays above the card: nothing to switch.
   const img = figure.querySelector(":scope > img");
   const group = document.createElement("div");
   group.className = "view-toggle";
@@ -567,7 +568,7 @@ for (const figure of document.querySelectorAll("figure.has-explorable")) {
     explainButton.setAttribute("aria-pressed", String(explain));
     printButton.setAttribute("aria-pressed", String(!explain));
     box.hidden = !explain || !ready;
-    if (img) img.hidden = explain && ready;
+    if (img && !keepsPhoto) img.hidden = explain && ready;
   };
   figure.prepend(group);
   group.hidden = true; // Shown once the explainer works; until then the printed image stays.
@@ -575,7 +576,7 @@ for (const figure of document.querySelectorAll("figure.has-explorable")) {
     if (!entries[0].isIntersecting) return;
     observer.disconnect();
     setUp(figure, box)
-      .then(() => keepFigureTop(figure, () => { ready = true; group.hidden = false; setView(true); }))
+      .then(() => keepFigureTop(figure, () => { ready = true; group.hidden = keepsPhoto; setView(true); }))
       .catch((err) => { box.hidden = true; group.remove(); console.error(err); });
   }, { rootMargin: "400px" }).observe(figure);
 }

@@ -1,4 +1,4 @@
-/* Navigation: transparent over the hero, translucent over the text. */
+/* Navigation: transparent over the hero, solid over the text. */
 /* Over the hero the bar is transparent; a soft dark scrim behind it keeps its text readable on any photo. */
 .nav::before { content: ""; position: absolute; inset: 0 0 -1.5rem; z-index: -1; background: linear-gradient(rgb(14 12 10 / 0.6), rgb(14 12 10 / 0)); transition: opacity var(--dur) var(--ease); pointer-events: none; }
 .nav[data-solid]::before { opacity: 0; }
@@ -6,6 +6,16 @@
 .nav-inner { display: flex; align-items: center; gap: 0.75rem; max-width: calc(72rem + 2 * var(--gutter)); margin: 0 auto; padding: 0.6rem var(--gutter); }
 .nav-title { flex: 1 1 0; min-width: 0; overflow: hidden; font-weight: 600; text-decoration: none; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity var(--dur) var(--ease), visibility var(--dur); }
 .nav-title-full { display: inline-block; }
+/* The chapter on screen, beside the book title; on a phone it takes the title's place. */
+.nav[data-chapter] .nav-title { flex: none; }
+.nav-chapter { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--soft); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+[dir="rtl"] .nav-chapter { text-align: right; }
+.nav-chapter[hidden] { display: none; }
+.nav-chapter:hover { color: var(--ink); text-decoration: underline; }
+@media (max-width: 48rem) {
+  .nav[data-chapter] .nav-title { display: none; }
+  .nav-chapter { color: var(--ink); font-weight: 600; }
+}
 .nav-title-short { display: none; }
 .nav-title[data-short] .nav-title-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .nav-title[data-short] .nav-title-short { display: inline; }
@@ -14,7 +24,7 @@
 .nav-text:hover, .nav .icon-btn:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .icon-btn { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border-radius: var(--radius-pill); color: inherit; }
 .icon-btn svg, .split-more svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.nav[data-solid] { background: color-mix(in srgb, var(--paper) 94%, transparent); color: var(--ink); box-shadow: 0 1px 0 color-mix(in srgb, var(--rule) 80%, transparent); } /* No backdrop blur: at 94% paper it showed little and repainted the bar's area each frame. */
+.nav[data-solid] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 0 color-mix(in srgb, var(--rule) 80%, transparent); } /* Opaque: text that shows through the bar mixes with its own. */
 .nav[data-solid] .nav-title { opacity: 1; visibility: visible; }
 /* The bar's download button appears only after the hero's download button scrolls away. */
 /* Hidden, it takes no room: width and the gap before it are 0, so search and chapters sit at the end edge.

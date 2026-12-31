@@ -118,8 +118,9 @@ function drawFigureChart(area, panels, width) {
         for (const p of s.pts) svg("circle", { cx: x(p.x).toFixed(1), cy: y(p.y).toFixed(1), r: 2.6, class: `pt s${si + 1}` }, root);
       }
     });
-    // Direct labels at the end of each line when there is more than one series.
-    if (panel.series.length > 1) {
+    // Direct labels at the end of each line when there is more than one line. One line among points is clear from the
+    // legend, and its label would cover the line on a phone.
+    if (panel.series.filter((s) => s.kind === "line").length > 1) {
       panel.series.forEach((s, si) => {
         if (s.kind !== "line") return;
         const last = s.pts.at(-1);

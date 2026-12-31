@@ -74,7 +74,9 @@ if (placesMap) {
     const middle = L.latLng(median(near.map((p) => p.lat)), median(near.map((p) => p.lon)));
     const core = near.filter((p) => middle.distanceTo([p.lat, p.lon]) < 75_000);
     const home = L.latLngBounds(core.map((p) => [p.lat, p.lon])).pad(0.08);
-    map.fitBounds(home);
+    // On a phone the chips lie over the top of the map: the places start below them.
+    const room = placesMap.clientWidth < 560 ? { paddingTopLeft: [0, 104] } : {};
+    map.fitBounds(home, room);
     const sheet = document.createElement("div");
     sheet.className = "map-sheet";
     sheet.hidden = true;
@@ -128,9 +130,11 @@ if (placesMap) {
     const all = L.latLngBounds(near.map((p) => [p.lat, p.lon])).pad(0.05);
     const far = places.filter((p) => p.far);
     const outside = near.some((p) => !home.contains([p.lat, p.lon]));
-    const fly = (target, zoom) => (mapMotion()
-      ? (Array.isArray(zoom) ? map.flyToBounds(target, { duration: 0.8 }) : map.flyTo(target, zoom, { duration: 1.2 }))
-      : (Array.isArray(zoom) ? map.fitBounds(target) : map.setView(target, zoom)));
+    // A card belongs to the view it opened in: after a flight it would sit half outside the map.
+    const leave = () => { map.closePopup(); deselect(); };
+    const fly = (target, zoom) => (leave(), mapMotion()
+      ? (Array.isArray(zoom) ? map.flyToBounds(target, { duration: 0.8, ...room }) : map.flyTo(target, zoom, { duration: 1.2 }))
+      : (Array.isArray(zoom) ? map.fitBounds(target, room) : map.setView(target, zoom)));
     if (far.length || outside) {
       const Chips = L.Control.extend({ options: { position: "topleft" }, onAdd() {
         const box = L.DomUtil.create("div", "map-chips");
@@ -243,4 +247,14 @@ for (const [chapter, list] of placesByChapter) {
     });
     li.append(dots, pills);
   }
+}
+// The dots in the printed contents need one line that says what they are.
+for (const list of reading.querySelectorAll("ol.contents")) {
+  if (!list.querySelector(".place-dots") || list.closest("section, nav")?.querySelector(".place-dots-key")) continue;
+  const key = document.createElement("p");
+  key.className = "place-dots-key";
+  const dot = document.createElement("i");
+  dot.setAttribute("aria-hidden", "true");
+  key.append(dot, "נקודה צבעונית ליד פרק: מקום על המפה שהפרק מספר עליו. לחיצה מציגה את שמו.");
+  list.before(key);
 }

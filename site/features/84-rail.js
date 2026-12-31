@@ -38,10 +38,28 @@ function markCurrent() {
 // Shown while the reader scrolls past the hero, hidden again after a pause (not while scrubbing or hovered).
 let railTimer = 0, scrubbing = false;
 const hero = byId("top");
+// The bar names the chapter on screen, as a link to its start. Nothing before the first chapter or after the last one.
+const navChapter = document.createElement("a");
+navChapter.className = "nav-chapter";
+navChapter.dir = "auto"; // An English chapter name is cut at its own end.
+navChapter.hidden = true;
+nav.querySelector(".nav-title").after(navChapter);
+function nameChapter() {
+  const at = scrollY + jumpOffset() + 8; // Where a jump lands a chapter.
+  const last = railSections.at(-1).closest(".book > *").getBoundingClientRect().bottom + scrollY;
+  const section = at < last ? railMarks.findLast((m) => m.at * document.documentElement.scrollHeight <= at)?.s : null;
+  navChapter.hidden = !section;
+  nav.toggleAttribute("data-chapter", Boolean(section));
+  if (!section) return;
+  const name = railName(section);
+  if (navChapter.textContent !== name) navChapter.textContent = name;
+  navChapter.href = `#${section.id}`;
+}
 const showRail = () => {
-  if (scrollY < hero.offsetHeight * 0.8) { rail.hidden = true; return; }
+  if (scrollY < hero.offsetHeight * 0.8) { rail.hidden = true; navChapter.hidden = true; nav.removeAttribute("data-chapter"); return; }
   if (rail.hidden) { layoutRail(); rail.hidden = false; }
   markCurrent();
+  nameChapter();
   clearTimeout(railTimer);
   railTimer = setTimeout(() => { if (!scrubbing && !rail.matches(":hover")) rail.hidden = true; }, 1600);
 };

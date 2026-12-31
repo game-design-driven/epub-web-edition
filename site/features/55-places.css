@@ -50,3 +50,5 @@
 [dir="rtl"] .place-pill { padding: 0 0.4rem 0 0.65rem; }
 .place-pill:hover { border-color: var(--accent); }
 .place-pill i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--place); }
+.place-dots-key { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 1rem; font-family: var(--sans); font-size: 0.85rem; color: var(--muted); }
+.place-dots-key i { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--place-1); }

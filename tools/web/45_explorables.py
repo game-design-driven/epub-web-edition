@@ -6,6 +6,8 @@ Each file explorables/<figure ID>.json next to the enhancements file describes o
   "kind": the drawing module in site/features/explorables/<kind>.js,
   "title" (the topic, 2-5 words), "instruction" (one short Hebrew line for screen readers), "schematic" (what is simplified),
   "explain"?: true keeps the sentence of each moment beside the picture, for a process that the picture alone does not explain;
+  "keep_photo"?: true for an explainer about the text beside a photo: the photo and its caption stay, and the card
+              follows them, with no toggle,
   "more"?: what the sentences of a card without "explain" said, for the panel behind the "i",
   "control": {"label", "min", "max", "step", "start", "unit", "hint"?: how far the first-view nudge moves,
               "play_ms"?: how long the play button takes for the whole range},
@@ -69,6 +71,7 @@ def explorable_box(spec: dict, href: str) -> ET.Element:
 
 
 BOXES: dict[str, ET.Element] = {}  # Printed figure ID -> explainer box placed inside it.
+KEEP_PHOTO: set[str] = set()  # Figures whose photo stays above the explainer.
 
 
 def load(site: Site) -> None:
@@ -99,6 +102,8 @@ def load(site: Site) -> None:
         (out / "data" / "explorables").mkdir(parents=True, exist_ok=True)
         (out / "data" / "explorables" / path.name).write_text(
             json.dumps(spec, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        if spec.get("keep_photo"):
+            KEEP_PHOTO.add(spec["figure"])
         BOXES[spec["figure"]] = explorable_box(spec, f"data/explorables/{path.name}")
 
 
@@ -108,5 +113,9 @@ def transform(site: Site, body: ET.Element, top: ET.Element | None, kind: str) -
             if "has-chart" in fig.get("class", "").split():
                 raise BookError(f"{fig.get('id')}: a figure takes a chart or an explorable, not both")
             caption = fig.find("figcaption")
+            if fig.get("id") in KEEP_PHOTO:
+                fig.append(box)
+                fig.set("class", f"{fig.get('class', '')} has-explorable keeps-photo".strip())
+                continue
             fig.insert(list(fig).index(caption) if caption is not None else len(fig), box)
             fig.set("class", (fig.get("class", "") + " has-explorable").strip())
