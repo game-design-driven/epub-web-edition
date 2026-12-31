@@ -227,6 +227,22 @@ async def live_views(browser: Browser, url: str) -> list[str]:
     return [f"393 live views: {e}" for e in errors[:5]]
 
 
+async def page_jumps(browser: Browser, url: str) -> list[str]:
+    """Jump to printed pages through the search dialog's own targets: each must land at the jump line."""
+    page = await browser.new_page(viewport={"width": 393, "height": 852}, reduced_motion="reduce")
+    await page.goto(url, wait_until="load", timeout=LOAD_TIMEOUT_MS)
+    ids = await page.evaluate("[...document.querySelectorAll('.book [data-epub-type=\"pagebreak\"]')].map(m => m.id)")
+    problems = [] if ids else ["393 page jumps: no printed page markers in the book"]
+    for mark in ids[::25] + ids[-1:]:
+        await page.evaluate("id => goTo(id)", mark)
+        await page.wait_for_timeout(300)
+        off = await page.evaluate("id => { const el = jumpTarget(id); return el.checkVisibility() ? Math.round(el.getBoundingClientRect().top - jumpOffset()) : null; }", mark)
+        if off is None or abs(off) > 6:
+            problems.append(f"393 page jumps: #{mark} lands {'nowhere' if off is None else f'{off} px off the jump line'}")
+    await page.close()
+    return problems
+
+
 async def main(url: str) -> list[str]:
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -234,17 +250,19 @@ async def main(url: str) -> list[str]:
             gate = asyncio.Semaphore(FULL_AT_ONCE)
             results = await asyncio.gather(*(full_check(browser, url, w, h, s, gate) for w, h in SIZES for s in SCHEMES))
             problems = [line for r in results for line in r] + await errata_widths(browser, url) + await live_views(browser, url)
+            problems += await page_jumps(browser, url)
             problems += await navigator_widths(browser, url)
             passed = {} if problems else await all_hashes(browser, url)
         else:
-            phone, desktop, errata, live, navigator = await asyncio.gather(
+            phone, desktop, errata, live, navigator, pages = await asyncio.gather(
                 quick_check(browser, url, [SIZES[0], SIZES[1]], None),
                 quick_check(browser, url, [SIZES[2]], None),
                 errata_widths(browser, url),
                 live_views(browser, url),
                 navigator_widths(browser, url),
+                page_jumps(browser, url),
             )
-            problems = phone[0] + desktop[0] + errata + live + navigator
+            problems = phone[0] + desktop[0] + errata + live + navigator + pages
             # A section counts as passed only when both pages checked it.
             passed = {sel: h for sel, h in phone[1].items() if desktop[1].get(sel) == h}
         await browser.close()
