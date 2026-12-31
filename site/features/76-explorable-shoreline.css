@@ -1,0 +1,16 @@
+/* Shoreline maps (76-explorable-shoreline.js) and the modern side of the old maps (79-explorable-old-map.js).
+   --xp-map-tone is multiplied into the light relief image: white in light mode, a night tone in dark mode. */
+:root {
+  --xp-map-tone: #ffffff; --xp-shallow: #4fa3a3; --xp-deep: #0f5c63; --xp-foam: #f7fbf8; --xp-on-water: #ffffff;
+  --xp-bed: #fffdf8; --xp-bed-old: #f3e6d2; --xp-then: #8f3f22; --xp-pond: #a9dcd6; --xp-pond-edge: #4d8f8c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --xp-map-tone: #6b5f55; --xp-shallow: #3a98a0; --xp-deep: #0d4a54; --xp-foam: #cfe9e6;
+    --xp-bed: #f1e9dc; --xp-bed-old: #c9b799; --xp-then: #f0a27c; --xp-pond: #5f9f9d; --xp-pond-edge: #1f4c4e;
+  }
+}
+:root[data-theme="dark"] {
+  --xp-map-tone: #6b5f55; --xp-shallow: #3a98a0; --xp-deep: #0d4a54; --xp-foam: #cfe9e6;
+  --xp-bed: #f1e9dc; --xp-bed-old: #c9b799; --xp-then: #f0a27c; --xp-pond: #5f9f9d; --xp-pond-edge: #1f4c4e;
+}

@@ -1,0 +1,15 @@
+/* The cracked dolomite layer (78-explorable-dolomite.js): dark rock in pale, cool salt. */
+:root {
+  --xp-halite: #eef1f1; --xp-halite-band: #cfdadd; --xp-halite-ink: #35474c;
+  --xp-dolomite: #7b6f62; --xp-dolomite-streak: #94877a; --xp-dolomite-deep: #332b24; --xp-dolomite-pit: #5c5248;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --xp-halite: #3b484d; --xp-halite-band: #2c373b; --xp-halite-ink: #dfe9eb;
+    --xp-dolomite: #b3a491; --xp-dolomite-streak: #cabda9; --xp-dolomite-deep: #14100c; --xp-dolomite-pit: #8d7f6e;
+  }
+}
+:root[data-theme="dark"] {
+  --xp-halite: #3b484d; --xp-halite-band: #2c373b; --xp-halite-ink: #dfe9eb;
+  --xp-dolomite: #b3a491; --xp-dolomite-streak: #cabda9; --xp-dolomite-deep: #14100c; --xp-dolomite-pit: #8d7f6e;
+}

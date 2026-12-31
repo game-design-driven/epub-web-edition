@@ -4,8 +4,9 @@ Each file explorables/<figure ID>.json next to the enhancements file describes o
 {
   "figure": the printed figure it explains (must match the file name),
   "kind": the drawing module in site/features/explorables/<kind>.js,
-  "title", "instruction" (one short Hebrew line), "schematic" (what is simplified),
-  "control": {"label", "min", "max", "step", "start", "unit", "hint"?: how far the first-view nudge moves},
+  "title" (the topic, 2-5 words), "instruction" (one short Hebrew line for screen readers), "schematic" (what is simplified),
+  "control": {"label", "min", "max", "step", "start", "unit", "hint"?: how far the first-view nudge moves,
+              "play_ms"?: how long the play button takes for the whole range},
   "marks"?: [{"value", "label"}]: points on the control that a click moves to,
   "sources": [{"label", "element"?: book element ID, "url"?}],
   "data"?: {name: {"file": path under the folder of the enhancements file, "series"?: series name in a charts file}},
@@ -44,8 +45,12 @@ def load_data(data_dir: Path, name: str, ref: dict, where: str) -> dict:
 def explorable_box(spec: dict, href: str) -> ET.Element:
     """Hidden until explorables.js fills it, so a page without JavaScript shows only the printed figure."""
     box = ET.Element("div", {"class": "explorable", "data-explorable": href, "data-kind": spec["kind"], "hidden": "hidden"})
-    ET.SubElement(box, "p", {"class": "xp-schematic"}).text = spec["schematic"]
-    sources = ET.SubElement(box, "p", {"class": "xp-sources"})
+    about = ET.SubElement(box, "details", {"class": "xp-about"})
+    summary = ET.SubElement(about, "summary", {"title": "על ההדגמה והמקורות"})
+    ET.SubElement(summary, "span", {"class": "visually-hidden"}).text = "על ההדגמה והמקורות"
+    body = ET.SubElement(about, "div", {"class": "xp-about-body"})
+    ET.SubElement(body, "p", {"class": "xp-schematic"}).text = spec["schematic"]
+    sources = ET.SubElement(body, "p", {"class": "xp-sources"})
     sources.text = "מקורות: "
     for i, source in enumerate(spec["sources"]):
         if i:

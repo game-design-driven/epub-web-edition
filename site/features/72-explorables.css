@@ -4,7 +4,7 @@
    is a plain colour (no var() or color-mix()). Labels in drawings have a paper halo: AA contrast on any fill. */
 :root {
   --xp-sky-top: #fbf8f2; --xp-sky: #f1ebe0;
-  --xp-land: #ead6b0; --xp-land-deep: #d9bd8c; --xp-land-edge: #916c43; --xp-cap: #a88459;
+  --xp-land: #ead6b0; --xp-land-deep: #d9bd8c; --xp-land-edge: #916c43; --xp-cap: #a88459; --xp-marl: #cfc6ad;
   --xp-salt: #fdfcf9; --xp-salt-shade: #e7e1d6; --xp-salt-edge: #8a8274;
   --xp-fresh: #d3e8e8; --xp-fresh-deep: #b5d6d7; --xp-fresh-ink: #1d6a71; --xp-surface: #b9d6d3;
   --xp-brine: #a9c4bf; --xp-lake: #5e9893; --xp-lake-deep: #2f6a64; --xp-brine-ink: #8f3f22;
@@ -16,7 +16,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --xp-sky-top: #1b1a18; --xp-sky: #161514;
-    --xp-land: #4d3f2c; --xp-land-deep: #3a2f21; --xp-land-edge: #bc9f73; --xp-cap: #8a6c48;
+    --xp-land: #4d3f2c; --xp-land-deep: #3a2f21; --xp-land-edge: #bc9f73; --xp-cap: #8a6c48; --xp-marl: #77705d;
     --xp-salt: #e4ded3; --xp-salt-shade: #b9b1a3; --xp-salt-edge: #f3ede3;
     --xp-fresh: #1e3a3d; --xp-fresh-deep: #18302f; --xp-fresh-ink: #7cc9cf; --xp-surface: #5fa6ad;
     --xp-brine: #23423e; --xp-lake: #2f8088; --xp-lake-deep: #1d5a5f; --xp-brine-ink: #e3a07c;
@@ -28,7 +28,7 @@
 }
 :root[data-theme="dark"] {
   --xp-sky-top: #1b1a18; --xp-sky: #161514;
-  --xp-land: #4d3f2c; --xp-land-deep: #3a2f21; --xp-land-edge: #bc9f73; --xp-cap: #8a6c48;
+  --xp-land: #4d3f2c; --xp-land-deep: #3a2f21; --xp-land-edge: #bc9f73; --xp-cap: #8a6c48; --xp-marl: #77705d;
   --xp-salt: #e4ded3; --xp-salt-shade: #b9b1a3; --xp-salt-edge: #f3ede3;
   --xp-fresh: #1e3a3d; --xp-fresh-deep: #18302f; --xp-fresh-ink: #7cc9cf; --xp-surface: #5fa6ad;
   --xp-brine: #23423e; --xp-lake: #2f8088; --xp-lake-deep: #1d5a5f; --xp-brine-ink: #e3a07c;
@@ -42,20 +42,20 @@
 .book figure.has-explorable { max-width: 48rem; margin-inline: auto; }
 .book figure.has-explorable > img { margin-inline: auto; }
 .explorable {
-  font-family: var(--sans); padding: clamp(0.9rem, 3vw, 1.4rem);
+  --xp-pad: clamp(1rem, 3vw, 1.5rem); font-family: var(--sans); padding: var(--xp-pad);
   border: 1px solid var(--rule); border-radius: 18px; background: var(--paper);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 40px -26px var(--xp-shadow);
-  contain: content; /* Changes inside the card do not lay out or paint the rest of the book. */
+  contain: layout style; /* Not paint: a map's slider sticks to the screen. Changes inside the card do not lay out or paint the rest of the book. */
 }
 @media (max-width: 40rem) { .book figure.has-explorable > :is(.explorable, .view-toggle) { margin-inline: 0.75rem; } }
-.xp-head { margin-bottom: 0.8rem; }
-.xp-title { margin: 0; font-weight: 700; font-size: 1.05rem; line-height: 1.35; }
-.xp-instruction { margin: 0.25rem 0 0; color: var(--soft); font-size: 0.85rem; line-height: 1.5; }
+.xp-head { margin-bottom: 0.9rem; }
+.xp-title { margin: 0; font-weight: 600; font-size: 0.8125rem; line-height: 1.4; color: var(--accent); }
+/* The live headline: two lines are reserved on a phone, so the drawing never moves while the story runs. */
+.xp-headline { margin: 0.15rem 0 0; font-weight: 800; font-size: clamp(1.25rem, 5.2vw, 1.6rem); line-height: 1.25; min-height: 2.5em; text-wrap: balance; color: var(--ink); }
+@media (min-width: 40rem) { .xp-headline { min-height: 1.25em; } }
 .xp-stage {
-  position: relative; -webkit-touch-callout: none; border-radius: 12px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+  position: relative; margin-inline: calc(-1 * var(--xp-pad)); -webkit-touch-callout: none; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none;
 }
-.explorable[data-kind="transform"] .xp-stage { max-width: 22rem; margin-inline: auto; }
 .xp-canvas { display: block; width: 100%; height: 100%; }
 .xp-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.6rem 0 0; padding: 0; list-style: none; font-size: 0.78rem; color: var(--soft); }
 .xp-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -66,6 +66,9 @@
 .xp-swatch-dry-ground { background: var(--xp-land); }
 .xp-swatch-salt { background: var(--xp-salt); }
 .xp-swatch-lake { background: var(--xp-lake); }
+.xp-swatch-cap { background: var(--xp-cap); }
+.xp-swatch-marl { background: var(--xp-marl); }
+.xp-swatch-lisan { background: var(--xp-fresh-deep); }
 /* Overlays: pre-drawn canvases and labels that move by transform and opacity only (compositor work, no repaint). */
 .xp-layer { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
 .xp-tag {
@@ -78,20 +81,21 @@
   position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; display: grid; place-items: center;
   cursor: grab; touch-action: none; will-change: transform;
 }
+.xp-handle[hidden] { display: none; }
 .xp-grip, .xp-grip-ring { grid-area: 1 / 1; width: 26px; height: 26px; border-radius: 50%; }
 .xp-grip {
   display: block; background: var(--paper); border: 1.5px solid var(--ink); box-shadow: 0 2px 6px var(--xp-shadow);
   transition: transform var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
 }
-.xp-grip svg { width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.xp-grip svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .xp-handle:hover .xp-grip, .dragging .xp-grip { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 2px 6px var(--xp-shadow); transform: scale(1.08); }
 .dragging .xp-handle { cursor: grabbing; }
 .xp-grip-ring { border: 2px solid var(--accent); opacity: 0; }
 .hinting .xp-grip-ring { animation: xp-ring 1.1s ease-out 2; }
 @keyframes xp-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.3); } }
 
-/* Control: label and value, a styled range with marks, and a reset button. */
-.xp-controls { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 0.2rem 0.9rem; margin-top: 1rem; }
+/* Control: label and value, a play button and a styled range with marks. */
+.xp-controls { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 0.2rem 0.9rem; margin-top: 0.9rem; }
 .xp-control-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 0.75rem; }
 .xp-label-text { font-weight: 700; font-size: 0.85rem; }
 /* The value line never moves: each part has a fixed-width slot (set from the longest value), the digits are
@@ -121,7 +125,8 @@
 .xp-marks { position: relative; height: 2.75rem; margin: -0.55rem 14px 0; } /* 14px: half the thumb, so marks meet its centre. */
 .xp-mark {
   position: absolute; left: calc(var(--at) * 100%); top: 0; transform: translateX(-50%);
-  min-height: 2.75rem; padding: 0.35rem 0.45rem 0; font-size: 0.75rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+  min-height: 2.75rem; padding: 0.7rem 0.45rem 0; font-size: 0.75rem; font-weight: 600; line-height: 1.2; color: var(--muted);
+  display: flex; align-items: flex-start; white-space: pre; /* A label may hold a line break, so five fit on a phone. */
 }
 .xp-mark::before { content: ""; position: absolute; top: 0; left: 50%; width: 1px; height: 0.4rem; background: var(--muted); }
 .xp-mark[data-edge="start"] { transform: none; padding-left: 0; }
@@ -129,13 +134,57 @@
 .xp-mark[data-edge="end"] { transform: translateX(-100%); padding-right: 0; }
 .xp-mark[data-edge="end"]::before { left: auto; right: 0; }
 .xp-mark:hover { color: var(--accent); }
-.xp-reset {
-  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; padding: 0 1rem;
-  border: 1px solid var(--rule); border-radius: 999px; color: var(--ink); font-size: 0.85rem; font-weight: 600;
+.xp-play {
+  display: grid; place-items: center; width: 3rem; height: 3rem; margin-top: -0.125rem; border-radius: 50%;
+  background: var(--accent); color: var(--paper); transition: transform var(--dur-quick) var(--ease-out);
 }
-.xp-reset::before { content: "↺"; font-size: 1rem; line-height: 1; }
-.xp-reset:hover { background: var(--mat); border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
-.xp-readout { font-variant-numeric: tabular-nums; margin: 0.75rem 0 0; font-size: 0.92rem; line-height: 1.65; color: var(--ink); min-height: 4.95em; }
-.xp-schematic, .xp-sources { margin: 0.6rem 0 0; font-size: 0.78rem; line-height: 1.55; color: var(--muted); }
-.xp-schematic { padding-top: 0.75rem; border-top: 1px solid var(--rule); }
-.xp-sources a { color: inherit; }
+.xp-play svg { width: 1.7rem; height: 1.7rem; fill: currentColor; }
+.xp-play:hover { transform: scale(1.06); }
+.xp-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.xp-play:not(.playing) .xp-icon-pause, .xp-play.playing .xp-icon-play { display: none; }
+.xp-readout { font-variant-numeric: tabular-nums; margin: 0.4rem 0 0; font-size: 1rem; line-height: 1.6; color: var(--ink); min-height: 6.4em; }
+@media (min-width: 40rem) { .xp-readout { min-height: 3.2em; } }
+/* A tall drawing (vh > 0.85 vw) on a wide screen: the words stand beside the picture, the control runs under both. */
+@media (min-width: 48rem) {
+  .xp-tall { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: auto 1fr; column-gap: calc(var(--xp-pad) * 1.2); }
+  .xp-tall > * { grid-column: 1 / -1; }
+  .xp-tall > :is(.xp-head, .xp-readout) { grid-column: 1; }
+  .xp-tall > .xp-head { grid-row: 1; }
+  .xp-tall > .xp-readout { grid-row: 2; min-height: 8em; font-size: 1.0625rem; }
+  .xp-tall > .xp-stage { grid-column: 2; grid-row: 1 / 3; align-self: start; margin-block: calc(-1 * var(--xp-pad)) 0; margin-inline: 0 calc(-1 * var(--xp-pad)); }
+  .xp-tall .xp-headline { min-height: 3.75em; }
+}
+/* What is simplified, and the sources: an "i" in the corner of the card, which opens a panel over the drawing. */
+.explorable { position: relative; }
+.xp-head { padding-inline-end: 2.75rem; }
+.xp-about > summary {
+  position: absolute; z-index: 3; top: 0.35rem; inset-inline-end: 0.35rem; width: 2.75rem; height: 2.75rem;
+  display: grid; place-items: center; border-radius: 50%; color: var(--muted); cursor: pointer; list-style: none;
+}
+.xp-about > summary::-webkit-details-marker { display: none; }
+.xp-about > summary::before {
+  content: "i"; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border: 1.5px solid currentColor; background: var(--paper); border-radius: 50%;
+  font: 700 0.875rem/1 Georgia, "Times New Roman", serif;
+}
+.xp-about[open] > summary::before { content: "×"; font: 700 1rem/1 var(--sans); }
+.xp-about > summary:hover, .xp-about[open] > summary { color: var(--accent); }
+.xp-about > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.xp-about-body {
+  position: absolute; z-index: 2; top: 2.9rem; inset-inline: 0.6rem; max-height: calc(100% - 3.6rem); overflow: auto; padding: 0.9rem 1rem;
+  border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); box-shadow: 0 16px 40px -12px var(--xp-shadow);
+  font-size: 0.8125rem; line-height: 1.6; color: var(--soft);
+}
+@media (min-width: 40rem) { .xp-about-body { inset-inline-start: auto; width: 26rem; } }
+.xp-about-body p { margin: 0 0 0.6rem; }
+.xp-about-body a { color: inherit; }
+
+/* Maps: the picture is as large as the screen allows; one line over it and the slider under it. A tall map may be higher
+   than the screen: then it is 34rem wide, and its slider stays in view. Phones run it from edge to edge. */
+.book figure.has-explorable:has(> .xp-map) { --wide: min(var(--page), max(84vh * var(--xp-fit, 1), 34rem)); width: var(--wide); max-width: none; margin-inline: calc(50% - var(--wide) / 2); }
+/* A tall map is higher than the screen: its slider stays in view at the bottom while any part of the map is read. */
+.xp-map .xp-controls { position: sticky; z-index: 1; bottom: 0; margin: 0 calc(-1 * var(--xp-pad)); padding: 0.6rem var(--xp-pad) 0.3rem; background: var(--paper); }
+.xp-map .xp-headline { min-height: 1.25em; font-size: clamp(1.1rem, 4.4vw, 1.4rem); }
+.xp-map .xp-readout { display: none; }
+@media (max-width: 40rem) {
+  .book figure.has-explorable > .xp-map { margin-inline: 0; border-inline: 0; border-radius: 0; }
+}

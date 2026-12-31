@@ -1,18 +1,21 @@
 // Interactive explainers inside printed figures (build: tools/web/45_explorables.py).
 // Each figure gets a toggle between the explainer and the printed image. The explainer loads when it nears the view.
 // One value drives a drawing on a canvas. A native range input holds the value for keyboard, touch and screen
-// readers. An HTML handle over the canvas follows the pointer 1:1; keys, marks, reset and the first-view hint move
+// readers. An HTML handle over the canvas follows the pointer 1:1; keys, marks and the first-view hint move
 // the value with a short ease. Per frame: one canvas redraw, one handle transform, one short text. A canvas keeps a
 // drag at 60 fps on a phone: SVG attribute changes cost style, pre-paint and layer work on this very long page.
 //
 // A drawing file (7N-explorable-<kind>.js) registers explorableKit.kinds[kind] = {
-//   view: [x, y, width, height]                   drawing units shown in the canvas
+//   view: [x, y, width, height]                   drawing units shown in the canvas (a spec's own "view" wins)
 //   valueParts(value, spec) -> {num, unit, note} the value as text: a number (fixed decimals), its unit and an
 //                                                optional note. Each part sits in a fixed-width slot, so nothing moves.
+//   layout?: "map"                               a map: the picture as large as the screen allows, no text beside it
 //   animated?: true                              water and salt move slowly: env.time runs (FLOW_FPS frames a second at most)
 //   create(spec, env) -> {                       prepares fixed shapes once
-//     draw(ctx, value, env) -> summary string    draws one frame in drawing units
-//     handle(value) -> [x, y]                    where the drag handle sits
+//     draw(ctx, value, env) -> summary string    draws one frame in drawing units. The summary is "headline\nsentence":
+//                                                the headline (up to 8 words) shows over the drawing and follows the value
+//                                                live; the sentence shows under the control when a move ends
+//     handle?(value) -> [x, y]                   where the drag handle sits; without it the slider is the only control
 //     drag(point, start) -> value               value for a pointer at point ({x, y} in drawing units)
 //     move?(value, env) -> summary string        moves overlay elements by transform and opacity only
 //     followsValue?: false                        the canvas does not change with the value (only move() does), so a
@@ -24,7 +27,7 @@
 //      next frame too, for a one-off animation), color(token), gradient(key, x0, y0, x1, y1, stops),
 //      layer(key, [x, y, w, h], draw) -> a bitmap of draw() for parts that never change (copy it with ctx.drawImage),
 //      overlay(tag, className) -> an element over the canvas (and under the handle), scale (CSS px per unit), view,
-//      label(ctx, text, x, y, options), figures(ctx, text, x, y, options) for a number with fixed-width digits,
+//      label(ctx, text, x, y, options) (halo: a colour token, or null for none on a plain dark or light ground), figures(ctx, text, x, y, options) for a number with fixed-width digits,
 //      textWidth(ctx, text, {size, weight}) -> width of a label in drawing units.
 // All feature scripts share one scope (site/features/README.md): only explorableKit is global here.
 const explorableKit = (() => {
@@ -56,6 +59,7 @@ const number = (value, digits = 0) => {
 const iso = (text) => `\u2068${text}\u2069`;
 const MINUS = "\u2212";
 const valueText = (kind, v, spec) => { const p = kind.valueParts(v, spec); return `${p.num} ${p.unit}${p.note ? ` (${p.note})` : ""}`; };
+const PLAY_MS = 12000; // The play button runs the whole range in this time, unless control.play_ms says otherwise.
 const FLOW_FPS = 20; // Slow motion of water and salt: enough frames to read as flow, few enough to cost little.
 const easeOut = (t) => 1 - (1 - t) ** 3;
 // A path through points, for a Path2D or the context itself.
@@ -78,8 +82,8 @@ function makeEnv(box) {
   const colors = new Map(), gradients = new Map(), layers = new Map(), sprites = new Map(), widths = new Map();
   let ctx = null, family = "";
   // A label as a bitmap at the current size, font and theme: text drawn left-aligned at (0, 0), with its box.
-  function sprite(text, size, weight, color) {
-    const key = `${text}|${size}|${weight}|${color}|${env.pixel}`;
+  function sprite(text, size, weight, color, haloToken) {
+    const key = `${text}|${size}|${weight}|${color}|${haloToken}|${env.pixel}`;
     if (!sprites.has(key)) {
       if (sprites.size > 400) sprites.clear(); // Labels with changing numbers must not grow the cache without end.
       const font = `${weight} ${size * env.unit}px ${family}`, halo = 2.75 * env.unit;
@@ -98,9 +102,11 @@ function makeEnv(box) {
       b.direction = "rtl";
       b.textAlign = "left";
       b.lineJoin = "round";
-      b.lineWidth = 3.5 * env.unit;
-      b.strokeStyle = env.color("--paper");
-      b.strokeText(text, 0, 0);
+      if (haloToken) {
+        b.lineWidth = 3 * env.unit;
+        b.strokeStyle = env.color(haloToken);
+        b.strokeText(text, 0, 0);
+      }
       b.fillStyle = env.color(color);
       b.fillText(text, 0, 0);
       sprites.set(key, { bitmap, x0, y0, w: bitmap.width / env.pixel, h: bitmap.height / env.pixel, width: m.width });
@@ -148,8 +154,8 @@ function makeEnv(box) {
     // Hebrew label with a paper halo, about `size` CSS pixels at any width. align: "left", "right" or "center".
     // Each label is drawn once into a small bitmap (text with a halo is slow to draw without a GPU); a frame copies
     // it, at whole device pixels when the label is not rotated, so it stays sharp.
-    label(c, text, x, y, { align = "center", size = 13, weight = 600, color = "--ink", rotate = 0 } = {}) {
-      const s = sprite(text, size, weight, color);
+    label(c, text, x, y, { align = "center", size = 13, weight = 600, color = "--ink", rotate = 0, halo = "--paper" } = {}) {
+      const s = sprite(text, size, weight, color, halo);
       const left = x + (align === "left" ? 0 : align === "right" ? -s.width : -s.width / 2);
       const m = c.getTransform();
       if (!rotate && !m.b && !m.c && Math.abs(m.a - env.pixel) < 1e-6 && Math.abs(m.d - env.pixel) < 1e-6) {
@@ -201,11 +207,13 @@ async function setUp(figure, box) {
   const span = c.max - c.min;
   const decimals = String(c.step).split(".")[1]?.length ?? 0;
   const snap = (v) => clamp(Number((Math.round((v - c.min) / c.step) * c.step + c.min).toFixed(decimals)), c.min, c.max);
-  const [vx, vy, vw, vh] = kind.view;
+  const view = spec.view ?? kind.view; // A spec can set its own view, for example the size of its printed image.
+  const [vx, vy, vw, vh] = view;
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const head = el("div", "xp-head");
-  head.append(el("p", "xp-title", spec.title), el("p", "xp-instruction", spec.instruction));
+  const headline = el("p", "xp-headline");
+  head.append(el("p", "xp-title", spec.title), headline);
   const stage = el("div", "xp-stage");
   stage.style.aspectRatio = `${vw} / ${vh}`;
   const canvas = el("canvas", "xp-canvas");
@@ -246,11 +254,13 @@ async function setUp(figure, box) {
     marks.append(b);
   }
   if (marks.childElementCount) track.append(marks);
-  const reset = el("button", "xp-reset", "איפוס");
-  reset.type = "button";
+  const play = el("button", "xp-play");
+  play.type = "button";
+  play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="xp-icon-play" d="M8 5.5v13l11-6.5z"/><path class="xp-icon-pause" d="M7 5.5h3.6v13H7zM13.4 5.5H17v13h-3.6z"/></svg>';
   const top = el("div", "xp-control-head");
   top.append(label, output);
-  controls.append(top, track, reset);
+  controls.append(top, play, track);
+  input.setAttribute("aria-description", spec.instruction);
 
   const readout = el("p", "xp-readout");
   // Screen readers hear the summary when a move ends, not on every frame of a drag.
@@ -263,6 +273,9 @@ async function setUp(figure, box) {
     li.append(el("span", `xp-swatch xp-swatch-${item.swatch}`), item.label);
     legend.append(li);
   }
+  box.classList.toggle("xp-map", kind.layout === "map");
+  box.classList.toggle("xp-tall", kind.layout !== "map" && vh > 0.85 * vw);
+  figure.style.setProperty("--xp-fit", (vw / vh).toFixed(4)); // Width of the picture for its height (72-explorables.css, maps).
   box.prepend(head, stage, ...(legend.childElementCount ? [legend] : []), controls, readout, live);
   box.hidden = false;
 
@@ -286,7 +299,7 @@ async function setUp(figure, box) {
   sizeSlots();
   const env = makeEnv(box);
   env.scale = 1;
-  env.view = kind.view;
+  env.view = view;
   env.overlay = (tag, className) => {
     const e = el(tag, `xp-layer ${className}`);
     stage.insertBefore(e, handle);
@@ -298,6 +311,17 @@ async function setUp(figure, box) {
   const scene = kind.create(spec, env);
   let value = c.start, summary = "", scale = 1, moving = false, touched = false; // touched: the reader moved it.
   let frame = 0, tween = 0, pending = c.start; // pending: the newest value asked for; redraws use it, not `value`.
+
+  // Changes the text node in place: a new node makes the browser match the book's :has() rules again on every frame.
+  const setText = (e, text) => { if (e.firstChild) e.firstChild.data = text; else e.textContent = text; };
+  // The summary's two parts. The headline follows the value; the sentence waits for the end of a move, so a drag does
+  // not reflow the page on every frame. While the story plays, the sentence changes with the headline.
+  function tell(final) {
+    const [title, text = ""] = summary.split("\n");
+    const turned = headline.textContent !== title;
+    if (turned) setText(headline, title);
+    if ((final || (playing && turned)) && readout.textContent !== text) setText(readout, text);
+  }
 
   let canvasValue = NaN; // The value the canvas shows; NaN after a resize or theme change.
   function drawCanvas(v) {
@@ -313,21 +337,34 @@ async function setUp(figure, box) {
       if (!followUp) followUp = requestAnimationFrame(() => { followUp = 0; if (!frame && !tween) drawCanvas(value); });
     }
   }
-  let followUp = 0;
+  handle.hidden = !scene.handle;
+  // A press on a map opens its printed image in the figure viewer.
+  if (kind.zoom) canvas.addEventListener("click", () => figure.querySelector(":scope > img").click());
+  let followUp = 0, gripWay = NaN;
+  const arrows = grip.querySelector("svg");
   function paint(v) {
     value = v;
+    pending = v; // A later redraw (resize, theme, font load) must not bring back an older value.
     if (scene.followsValue !== false || Number.isNaN(canvasValue)) drawCanvas(v);
     if (scene.move) summary = scene.move(v, env);
+    if (!scene.handle) { showParts(v); return; }
     const [hx, hy] = scene.handle(v);
+    // The arrows point along the way that the handle goes from here: over a tenth of the range, so a small bend of the
+    // path does not turn them.
+    const [ax, ay] = scene.handle(clamp(v - span / 20, c.min, c.max)), [bx, by] = scene.handle(clamp(v + span / 20, c.min, c.max));
+    const way = Math.hypot(bx - ax, by - ay) < 0.5 ? 0 : Math.round((Math.atan2(by - ay, bx - ax) * 180) / Math.PI + 90);
+    if (way !== gripWay) { gripWay = way; arrows.style.transform = `rotate(${way}deg)`; }
     handle.style.transform = `translate(${((hx - vx) * scale).toFixed(1)}px, ${((hy - vy) * scale).toFixed(1)}px)`;
+    showParts(v);
+  }
+  function showParts(v) {
     const parts = kind.valueParts(snap(v), spec);
-    if (numSlot.textContent !== parts.num) numSlot.textContent = parts.num;
-    if (unitSlot.textContent !== parts.unit) unitSlot.textContent = parts.unit;
+    if (numSlot.textContent !== parts.num) setText(numSlot, parts.num);
+    if (unitSlot.textContent !== parts.unit) setText(unitSlot, parts.unit);
     const note = parts.note ? `(${parts.note})` : "";
-    if (noteSlot.textContent !== note) noteSlot.textContent = note;
+    if (noteSlot.textContent !== note) setText(noteSlot, note);
     fill.style.transform = `scaleX(${((v - c.min) / span).toFixed(4)})`;
-    // The paragraph changes when a move ends, so a drag does not reflow the page on every frame.
-    if (!moving && readout.textContent !== summary) readout.textContent = summary;
+    tell(!moving);
   }
   // Pointer moves can come faster than frames: draw the newest value once per frame.
   function show(v) {
@@ -335,13 +372,51 @@ async function setUp(figure, box) {
     if (frame) return;
     frame = requestAnimationFrame(() => { frame = 0; paint(pending); });
   }
+  // Play: the value runs to the end at an even pace; at the end it starts again. Any other input stops it.
+  // With reduced motion it steps instead of moving.
+  let playing = 0; // The id of the running frame or timer.
+  const showPlay = () => {
+    play.classList.toggle("playing", Boolean(playing));
+    play.setAttribute("aria-label", playing ? "עצירה" : "הפעלה");
+  };
+  function stop() {
+    if (!playing) return;
+    cancelAnimationFrame(playing); clearTimeout(playing);
+    playing = 0; moving = false;
+    showPlay();
+  }
+  function run() {
+    cancelAnimationFrame(tween); tween = 0;
+    const from = value >= c.max - c.step / 2 ? c.min : value;
+    // Without motion: the marks, or five even steps when there are too few marks to tell the story.
+    const marked = (spec.marks ?? []).map((m) => m.value);
+    const stops = [...(marked.length > 3 ? marked : [0.2, 0.4, 0.6, 0.8].map((k) => snap(c.min + k * span))), c.max].filter((v) => v > from).sort((a, b) => a - b);
+    const set = (v) => { input.value = String(snap(v)); paint(v); };
+    if (reduceMotion.matches) {
+      const next = () => { set(stops.shift()); if (stops.length) playing = setTimeout(next, 2500); else { stop(); commit(); } };
+      playing = setTimeout(next, from === value ? 0 : 1200);
+      set(from);
+    } else {
+      moving = true;
+      const speed = span / (c.play_ms ?? PLAY_MS), t0 = performance.now();
+      const step = (now) => {
+        const v = Math.min(c.max, from + Math.max(0, now - t0) * speed);
+        set(v);
+        if (v < c.max) playing = requestAnimationFrame(step); else { stop(); commit(); }
+      };
+      playing = requestAnimationFrame(step);
+    }
+    showPlay();
+  }
   function setValue(v) {
+    stop();
     cancelAnimationFrame(tween); tween = 0;
     v = clamp(v, c.min, c.max);
     input.value = String(snap(v));
     show(v);
   }
   function animateTo(target, duration = 380) {
+    stop();
     target = snap(target);
     input.value = String(target);
     cancelAnimationFrame(tween);
@@ -349,7 +424,7 @@ async function setUp(figure, box) {
     moving = true;
     const from = value, start = performance.now();
     const step = (now) => {
-      const t = Math.min(1, (now - start) / duration);
+      const t = clamp((now - start) / duration, 0, 1); // A frame's time can lie before `start`.
       if (t === 1) moving = false;
       paint(from + (target - from) * easeOut(t));
       tween = t < 1 ? requestAnimationFrame(step) : 0;
@@ -359,7 +434,7 @@ async function setUp(figure, box) {
   }
   function commit() {
     input.setAttribute("aria-valuetext", valueText(kind, Number(input.value), spec));
-    requestAnimationFrame(() => { if (!moving) { readout.textContent = summary; live.textContent = summary; } });
+    requestAnimationFrame(() => { if (!moving) { tell(true); live.textContent = summary ? summary.replace("\n", ": ") : valueText(kind, Number(input.value), spec); } });
   }
 
   // touch-action: none on the handle stops scrolling; these also stop a long-press menu and a late scroll.
@@ -370,6 +445,7 @@ async function setUp(figure, box) {
     down.preventDefault();
     markHintSeen(figure.id);
     touched = true;
+    stop();
     handle.setPointerCapture(down.pointerId);
     stage.classList.add("dragging");
     moving = true;
@@ -404,7 +480,18 @@ async function setUp(figure, box) {
     touched = true;
     animateTo(target, 220);
   });
-  reset.addEventListener("click", () => { touched = true; animateTo(c.start, 520); });
+  play.addEventListener("click", () => {
+    markHintSeen(figure.id);
+    touched = true;
+    if (playing) { stop(); commit(); } else run();
+  });
+  showPlay();
+  // The notes close on Escape and on a press outside them.
+  const about = box.querySelector(".xp-about");
+  about.addEventListener("keydown", (e) => { if (e.key === "Escape" && about.open) { about.open = false; about.querySelector("summary").focus(); e.stopPropagation(); } });
+  document.addEventListener("pointerdown", (e) => { if (about.open && !about.contains(e.target)) about.open = false; });
+  // A story that plays off screen has no reader.
+  new IntersectionObserver((entries) => { if (!entries[0].isIntersecting && playing) { stop(); commit(); } }).observe(stage);
 
   // The canvas matches its box in device pixels; drawings work in their own units (`scale` CSS px each).
   new ResizeObserver(() => {

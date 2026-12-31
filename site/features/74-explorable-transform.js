@@ -1,183 +1,172 @@
-// The Dead Sea transform (figure fig-a18-05). A schematic map, north up: the west block (Sinai–Israel)
-// stays still and the east block (Arabia–Jordan) slides north along the fault. The fault steps to the
-// left (west) three times; at each step the blocks move apart and a basin opens: the sea colour lies behind
-// both blocks and shows through the gap. The control value is the slip in km.
+// The Dead Sea transform (figure fig-a18-05) as a solid model: two blocks of ground seen from the south-west, with three
+// steps in the fault between them. The east block slides north. The blocks never part, except at the steps, where holes
+// open: the Gulf of Eilat, the Dead Sea and the Kinneret. A copper field across the fault is torn into Timna and Feinan.
+// Ground coordinates: e (east), n (km north of Eilat along the fault), z (up). The control value is the slip in km.
 explorableKit.kinds.transform = (() => {
-const { number, iso, ramp, shape } = explorableKit;
+const { number, ramp, shape } = explorableKit;
 
-const W = 360, H = 600;
-const TOP_KM = 455, S = 0.9; // Drawing units per km along the fault.
-const Y = (km) => 24 + (TOP_KM - km) * S;
-const STEP = 6; // Length of each oblique step, km.
-// Fault segments from south to north: x of the segment, and the km where the next step starts (schematic).
-const SEGMENTS = [[232, -105], [202, 175], [172, 330], [142, Infinity]];
-const COPPER = { km: 25, x: 212, rx: 24, ry: 11 }; // One ore field across the fault, the larger part to the east.
-const EILAT_KM = 0;
+const W = 480, H = 540, SLIP = 105;
+const SOUTH = -140, NORTH = 440;
+const WEST = -190, EAST = 90, THICK = 62, DEEP = 42;
+const K = 0.9; // Drawing units per km.
+// The steps, south to north: where the hole starts, and today's water in it (km north of Eilat; the gulf goes on south).
+const STEPS = [{ n: -105, water: [-105, 0], key: "gulf" }, { n: 150, water: [163, 253], key: "sea" }, { n: 320, water: [357, 377], key: "kinneret" }];
+const STEP_W = 36; // Each step takes the fault this far west (schematic).
+const faultE = (i) => -STEP_W * i; // The fault south of step i.
+const COPPER_N = 25; // Timna.
+// Oblique view: east goes right, north goes up and to the right, height goes up.
+const P = (e, n, z = 0) => [182 + K * (e + 0.3 * (n - SOUTH)), 468 - K * (0.72 * (n - SOUTH) + z)];
+const face = (...points) => shape(points.map((p) => P(...p)));
+const valueParts = (km, spec) => ({ num: number(km), unit: spec.control.unit, note: "" });
 
-// Fault trace from far north to far south, as drawing points: each segment, then an oblique step to the next.
-function trace(north, south) {
-  const pts = [[SEGMENTS[0][0], south]];
-  SEGMENTS.slice(0, -1).forEach(([x, stepKm], i) => pts.push([x, Y(stepKm)], [SEGMENTS[i + 1][0], Y(stepKm + STEP)]));
-  pts.push([SEGMENTS.at(-1)[0], north]);
-  return pts.reverse();
-}
-const faultX = (km) => SEGMENTS.find(([, stepKm]) => km < stepKm)[0];
+function create(spec) {
+  const L = spec.labels, t = spec.texts;
+  const fault = [[0, SOUTH], ...STEPS.flatMap(({ n }, i) => [[faultE(i), n], [faultE(i + 1), n]]), [faultE(STEPS.length), NORTH]];
+  const westTop = [[WEST, SOUTH], ...fault, [WEST, NORTH]], eastTop = [[EAST, SOUTH], ...fault, [EAST, NORTH]];
+  const BEDS = [0, 14, 29, 43, THICK];
+  // Folds of the surface: soft ridges, the same on both sides of the fault, so the slip shows in them.
+  const ridge = (n0, e0, e1) => { const pts = []; for (let e = e0; e <= e1; e += 6) pts.push(P(e, n0 + 7 * Math.sin(e * 0.045 + n0) + 3 * Math.sin(e * 0.13))); return pts; };
+  const RIDGES = Array.from({ length: 24 }, (_, i) => SOUTH - 10 + i * 27).filter((n) => Math.abs(n - COPPER_N) > 20);
+  const oval = (rx, rn) => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * Math.PI * 2; return P(faultE(1) + Math.cos(a) * rx, COPPER_N + Math.sin(a) * rn); });
 
-function valueParts(km, spec) {
-  return { num: number(km), unit: `${spec.control.unit} צפונה`, note: "" };
-}
-
-function create(spec, env) {
-  const L = spec.labels;
-  const t = spec.texts;
-  const { max } = spec.control;
-  const extra = max * S + 20; // The east block reaches below the frame, so moving it north leaves no hole.
-  const fault = trace(-20, H + extra);
-  const westShape = shape([[0, -20], ...fault.slice(0, -1), [fault.at(-1)[0], H + 20], [0, H + 20]]);
-  const eastShape = shape([[W, -20], ...fault, [W, H + extra]]);
-  const faultLine = shape(fault, false);
-  const ripples = new Path2D();
-  for (let y = 40; y < H; y += 26) { // Texture in the basins only.
-    ripples.moveTo(108, y);
-    for (let x = 108; x < 248; x += 12) ripples.quadraticCurveTo(x + 3, y - 3, x + 6, y), ripples.quadraticCurveTo(x + 9, y + 3, x + 12, y);
-  }
-  const arrow = shape([[290, Y(150)], [281, Y(150) + 14], [287, Y(150) + 14], [287, Y(150) + 48], [293, Y(150) + 48], [293, Y(150) + 14], [299, Y(150) + 14]]);
-  const copper = new Path2D();
-  copper.ellipse(COPPER.x, Y(COPPER.km), COPPER.rx, COPPER.ry, 0, 0, Math.PI * 2);
-  const list = new Intl.ListFormat("he", { type: "conjunction" });
-  let dots = null, dotsColor = "";
-
-  function texture(ctx, env) {
-    // A small dot pattern for the rock, made once per theme.
-    const color = env.color("--xp-dot");
-    if (color !== dotsColor) {
-      const tile = document.createElement("canvas");
-      tile.width = tile.height = 9;
-      const tc = tile.getContext("2d");
-      tc.fillStyle = color;
-      tc.beginPath(); tc.arc(2, 2, 0.9, 0, Math.PI * 2); tc.arc(6.5, 6.5, 0.7, 0, Math.PI * 2); tc.fill();
-      dots = ctx.createPattern(tile, "repeat");
-      dotsColor = color;
+  function top(c, env, outline, light, deep) {
+    const path = shape(outline.map(([e, n]) => P(e, n)));
+    c.save();
+    c.clip(path);
+    c.fillStyle = env.gradient(light, 60, 120, 380, 380, [[0, deep], [1, light]]);
+    c.fillRect(-200, -200, 1000, 1000);
+    c.lineCap = "round";
+    for (const n of RIDGES) {
+      const pts = ridge(n, WEST - 10, EAST + 10);
+      c.strokeStyle = env.color("--xp-plate-line"); c.lineWidth = 5; c.stroke(shape(pts, false));
+      c.strokeStyle = env.color("--xp-plate-glow"); c.lineWidth = 1.6; c.stroke(shape(pts.map(([x, y]) => [x - 1, y - 3.4]), false));
     }
-    return dots;
+    c.fillStyle = env.color("--xp-copper"); c.fill(shape(oval(34, 19)));
+    c.strokeStyle = env.color("--xp-copper-edge"); c.lineWidth = 2.2; c.stroke(shape(oval(34, 19)));
+    c.restore();
+    c.strokeStyle = env.color("--xp-plate-edge"); c.lineWidth = 1.6; c.lineJoin = "round"; c.stroke(path);
   }
-  function plate(ctx, env, path, key, top, bottom) {
-    ctx.fillStyle = env.gradient(key, 0, 0, 0, H, [[0, top], [1, bottom]]);
-    ctx.fill(path);
-    ctx.fillStyle = texture(ctx, env);
-    ctx.fill(path);
-  }
-  function ore(ctx, env, clip) {
-    ctx.save();
-    ctx.clip(clip);
-    ctx.fillStyle = env.color("--xp-copper");
-    ctx.fill(copper);
-    ctx.strokeStyle = env.color("--xp-copper-edge");
-    ctx.lineWidth = 1;
-    ctx.stroke(copper);
-    ctx.restore();
-  }
-  function lines(ctx, env, text, x, y) {
-    text.split("–").forEach((part, i, all) => env.label(ctx, i < all.length - 1 ? `${part}–` : part, x, y + i * 17));
+  // A wall of the block: its beds from the surface down. a and b are its two upper corners.
+  function wall(c, env, [ea, na], [eb, nb], depth, shade) {
+    for (let i = 0; i < BEDS.length - 1; i++) {
+      if (BEDS[i] >= depth) break;
+      const z0 = -BEDS[i], z1 = -Math.min(BEDS[i + 1], depth);
+      c.fillStyle = env.color(`--xp-wall-${i % 4}`);
+      c.fill(face([ea, na, z0], [eb, nb, z0], [eb, nb, z1], [ea, na, z1]));
+    }
+    c.fillStyle = `rgb(20 10 0 / ${shade})`;
+    c.fill(face([ea, na, 0], [eb, nb, 0], [eb, nb, -depth], [ea, na, -depth]));
   }
 
-  // The east block and the labels are canvases over the main canvas; basin names are HTML labels. A drag only moves
-  // them by transform and opacity, so it repaints nothing. The main canvas (sea, ripples, west block) redraws for the
-  // slow ripple motion only.
-  const eastBox = [0, -20, W, H + extra + 20];
-  const eastCanvas = env.overlay("canvas", "tf-east");
-  const topCanvas = env.overlay("canvas", "tf-top");
-  const tags = L.basins.map((name) => { const tag = env.overlay("span", "xp-tag"); tag.textContent = name; return tag; });
-
-  function paintOverlay(target, [x, y, w, h], drawFn) {
-    target.width = Math.ceil(w * env.pixel);
-    target.height = Math.ceil(h * env.pixel);
-    target.style.width = `${w * env.scale}px`;
-    target.style.height = `${h * env.scale}px`;
-    const c = target.getContext("2d");
-    c.setTransform(env.pixel, 0, 0, env.pixel, -x * env.pixel, -y * env.pixel);
-    drawFn(c);
-  }
-  function resize() {
-    paintOverlay(eastCanvas, eastBox, (c) => {
-      c.lineJoin = "round";
-      c.save();
-      c.translate(3, 0);
-      c.strokeStyle = env.color("--xp-shadow");
-      c.lineWidth = 6;
-      c.stroke(faultLine);
-      c.restore();
-      plate(c, env, eastShape, "east", "--xp-plate-b", "--xp-plate-b-deep");
-      c.strokeStyle = env.color("--ink");
-      c.lineWidth = 1.5;
-      c.stroke(faultLine);
-      ore(c, env, eastShape);
-      c.fillStyle = env.color("--ink");
-      c.fill(arrow);
-      lines(c, env, L.east_plate, 290, Y(250));
-      env.label(c, L.feinan, COPPER.x + 30, Y(COPPER.km) + 4, { align: "left" });
-    });
-    paintOverlay(topCanvas, [0, 0, W, H], (c) => {
-      c.lineJoin = "round";
-      c.strokeStyle = env.color("--ink");
-      c.lineWidth = 1.5;
-      c.stroke(faultLine);
-      lines(c, env, L.west_plate, 72, Y(260));
-      env.label(c, L.timna, COPPER.x - 26, Y(COPPER.km) + 4, { align: "right" });
-      c.fillStyle = env.color("--ink");
-      c.beginPath(); c.arc(faultX(EILAT_KM) - 5, Y(EILAT_KM), 3.5, 0, Math.PI * 2); c.fill();
-      if (env.unit <= 1.3) env.label(c, L.eilat, faultX(EILAT_KM) - 12, Y(EILAT_KM) + 4, { align: "right" });
-      env.label(c, `↑ ${L.north}`, 12, 18, { align: "left", size: 12, weight: 500, color: "--muted" });
-    });
-  }
-
+  // The east block, drawn once at slip 0, with room for its move: a frame copies it at its place.
+  const [mx, my] = [0.3 * K, -0.72 * K];
+  const eastBox = [-10, -20, W + 60, H + 60];
   function draw(ctx, km, env) {
-    ctx.drawImage(env.layer("sea", [0, 0, W, H], (c) => {
-      c.fillStyle = env.gradient("sea", 0, 0, W, 0, [[0, "--xp-basin-light"], [1, "--xp-basin"]]);
+    const view = [0, 0, W, H], at = [km * mx, km * my], open = km / SLIP;
+    ctx.drawImage(env.layer("back", view, (c) => {
+      c.fillStyle = env.gradient("table", 0, 0, 0, H, [[0, "--xp-table"], [1, "--xp-table-deep"]]);
       c.fillRect(0, 0, W, H);
-    }), 0, 0, W, H);
-    const rippleBox = [-12, -4, W + 24, H + 8];
-    const rippleLayer = env.layer("ripples", rippleBox, (c) => {
-      c.strokeStyle = "rgb(255 255 255 / 0.16)";
-      c.lineWidth = 1;
-      c.stroke(ripples);
-    });
-    // Ripples drift slowly in the basins.
-    ctx.drawImage(rippleLayer, rippleBox[0] + (env.time * 3) % 12, rippleBox[1] + Math.sin(env.time * 0.8) * 2, rippleBox[2], rippleBox[3]);
-    ctx.drawImage(env.layer("west", [0, 0, W, H], (c) => {
-      plate(c, env, westShape, "west", "--xp-plate-a", "--xp-plate-a-deep");
-      ore(c, env, westShape);
-    }), 0, 0, W, H);
-    return "";
-  }
+    }), ...view);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    // Shadow of both blocks on the table.
+    ctx.fillStyle = env.color("--xp-shadow");
+    ctx.fill(face([WEST - 5, SOUTH - 7, -THICK], [8, SOUTH - 7, -THICK], [8, NORTH, -THICK], [WEST - 5, NORTH, -THICK]));
+    ctx.fill(face([8, SOUTH - 7 + km, -THICK], [EAST + 12, SOUTH - 7 + km, -THICK], [EAST + 12, NORTH + km, -THICK], [8, NORTH + km, -THICK]));
 
-  function move(km) {
-    const k = env.scale;
-    eastCanvas.style.transform = `translate(0, ${((eastBox[1] - km * S) * k).toFixed(2)}px)`;
-    // Each basin name sits west of its basin, right edge at x, and follows the basin's middle as it opens.
-    const length = km - STEP;
-    const alpha = ramp(length, 6, 20).toFixed(3);
-    const open = [];
-    SEGMENTS.slice(0, -1).forEach(([, stepKm], i) => {
-      const x = (SEGMENTS[i + 1][0] - 8) * k, y = (Y(stepKm + STEP + Math.max(0, length) / 2) - 5) * k;
-      tags[i].style.transform = `translate(calc(${x.toFixed(1)}px - 100%), calc(${y.toFixed(1)}px - 50%))`;
-      tags[i].style.opacity = alpha;
-      if (length > 0) open.push(L.basins[i]);
-    });
-    const shown = Math.round(km);
-    if (shown === 0) return t.before;
-    const apart = t.apart.replace("{km}", iso(number(shown)));
-    if (shown === spec.slip_km) return `${t.today} ${apart}`;
-    return `${t.moving}${open.length ? `: ${list.format(open)}.` : "."} ${apart}`;
+    ctx.drawImage(env.layer("east", eastBox, (c) => {
+      // Its west side and its faces at the steps, from north to south: they show in the holes and past the west block.
+      for (let i = STEPS.length; i >= 0; i--) {
+        const south = i ? STEPS[i - 1].n : SOUTH, north = i < STEPS.length ? STEPS[i].n : NORTH + 1;
+        wall(c, env, [faultE(i), north], [faultE(i), south], THICK, 0.34);
+        if (i) wall(c, env, [faultE(i), south], [faultE(i - 1), south], THICK, 0.16);
+      }
+      wall(c, env, [0, SOUTH], [EAST, SOUTH], THICK, 0.06);
+      top(c, env, eastTop, "--xp-plate-b", "--xp-plate-b-deep");
+    }), eastBox[0] + at[0], eastBox[1] + at[1], eastBox[2], eastBox[3]);
+
+    // The holes at the steps: walls, then the ground that fills them, and the water of today on it.
+    if (km > 0.5) for (const [i, { n: n0, water }] of STEPS.entries()) {
+      const n1 = n0 + km, e0 = faultE(i + 1), e1 = faultE(i), hole = face([e0, n0], [e1, n0], [e1, n1], [e0, n1]);
+      ctx.save();
+      ctx.clip(hole);
+      ctx.fillStyle = env.color("--xp-silt");
+      ctx.fillRect(0, 0, W, H);
+      wall(ctx, env, [e1, n1], [e1, n0], DEEP, 0.42);
+      wall(ctx, env, [e0, n1], [e1, n1], DEEP, 0.18);
+      const full = ramp(km, 38, 88), level = -DEEP + (DEEP - 9) * full;
+      const sheet = (from, to) => face([e0 - 40, from, level], [e1, from, level], [e1, to, level], [e0 - 40, to, level]);
+      if (full > 0) {
+        ctx.fillStyle = env.color("--xp-fill");
+        ctx.fill(sheet(n0 - 80, n1));
+        const south = water[0] === n0 ? n0 - 80 : n0 + (water[0] - n0) * open, north = water[1] >= n0 + SLIP ? n1 : n0 + (water[1] - n0) * open;
+        ctx.globalAlpha = full;
+        ctx.fillStyle = env.color("--xp-basin-light");
+        ctx.fill(sheet(south, north));
+        ctx.strokeStyle = "rgb(255 255 255 / 0.5)"; ctx.lineWidth = 1.5; ctx.lineCap = "round";
+        for (let k = 0; k < 8; k++) {
+          const n = south + 86 * (water[0] === n0 ? 1 : 0) + k * 13, e = e0 + 8 + ((k * 11) % 16) + Math.sin(env.time * 0.7 + k) * 2;
+          if (n < north - 5) ctx.stroke(shape([P(e, n, level), P(e + 9, n, level)], false));
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+      ctx.strokeStyle = env.color("--xp-plate-edge"); ctx.lineWidth = 1.4; ctx.stroke(hole);
+    }
+
+    ctx.drawImage(env.layer("west", view, (c) => {
+      wall(c, env, [WEST, NORTH], [WEST, SOUTH], THICK, 0.3);
+      wall(c, env, [WEST, SOUTH], [0, SOUTH], THICK, 0.06);
+      top(c, env, westTop, "--xp-plate-a", "--xp-plate-a-deep");
+    }), ...view);
+    ctx.restore();
+
+    // The slip, on the table: from where the south face of the east block stood to where it stands now.
+    const ink = { color: "--xp-plate-ink", halo: null, weight: 800 };
+    ctx.strokeStyle = ctx.fillStyle = env.color("--ink");
+    if (km > 3) {
+      ctx.lineWidth = 1.6; ctx.lineCap = "round";
+      ctx.setLineDash([3, 6]);
+      ctx.stroke(shape([P(4, SOUTH, -THICK), P(EAST, SOUTH, -THICK), P(EAST, SOUTH + km, -THICK)], false));
+      ctx.setLineDash([]);
+    }
+    const told = ramp(km, 40, 54);
+    if (told > 0) {
+      const [ax, ay] = P(22, SOUTH + 4, -THICK), [bx, by] = P(22, SOUTH + km - 6, -THICK);
+      ctx.globalAlpha = told;
+      ctx.lineWidth = 3;
+      ctx.stroke(shape([[ax, ay], [bx, by]], false));
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(my, mx) + Math.PI / 2);
+      ctx.fill(shape([[0, -7], [-8, 7], [8, 7]])); ctx.restore();
+      env.label(ctx, `${number(Math.round(km))} ${spec.control.unit}`, (ax + bx) / 2 + 14, (ay + by) / 2 + 8, { align: "left", size: 20, weight: 800, halo: null });
+      ctx.globalAlpha = 1;
+    }
+    const [tx, ty] = P(faultE(1) - 34, COPPER_N), [fx, fy] = P(faultE(1) + 34, COPPER_N + km);
+    env.label(ctx, L.timna, tx - 8, ty + 5, { ...ink, align: "right", size: 15 });
+    env.label(ctx, L.feinan, fx + 8, fy + 5, { ...ink, align: "left", size: 15 });
+    const [wx, wy] = P(-122, 92), [ex, ey] = P(12, 268 + km);
+    env.label(ctx, L.west, wx, wy, { ...ink, size: 14 });
+    env.label(ctx, L.east, ex, ey, { ...ink, size: 15 });
+    // Each hole has its name on the west block, beside it, once it is open.
+    const named = ramp(km, 48, 66);
+    if (named > 0) {
+      ctx.globalAlpha = named;
+      for (const [i, { n, water, key }] of STEPS.entries()) {
+        const [x, y] = P(faultE(i + 1), n + ((water[0] + water[1]) / 2 - n) * open);
+        env.label(ctx, L[key], x - 9, y + 5, { ...ink, align: "right", size: key === "sea" ? 16 : 14 });
+      }
+      ctx.globalAlpha = 1;
+    }
+    env.label(ctx, `↗ ${L.north}`, W - 14, H - 16, { align: "right", size: 13, weight: 600, color: "--soft", halo: null });
+
+    return t[km < 2 ? "whole" : km < 28 ? "torn" : km < 58 ? "open" : km < SLIP - 3 ? "filled" : "today"];
   }
 
   return {
     draw,
-    move,
-    resize,
-    followsValue: false,
-    handle: (km) => [290, Y(90) - km * S],
-    drag: (point, start) => start.value + (start.point.y - point.y) / S,
+    // The handle sits on the south edge of the east block and slides with it.
+    handle: (km) => P(48, 175 + km),
+    drag: (point, start) => start.value + ((point.x - start.point.x) * mx + (point.y - start.point.y) * my) / (mx * mx + my * my),
   };
 }
 return { view: [0, 0, W, H], animated: true, valueParts, create };

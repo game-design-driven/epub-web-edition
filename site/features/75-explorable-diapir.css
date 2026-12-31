@@ -1,0 +1,21 @@
+/* Mount Sodom (75-explorable-diapir.js): pale salt between dark beds, under an evening sky. */
+:root {
+  --xp-dusk: #f3d9b8; --xp-dawn: #fbf0dd; --xp-far: #e3c4a4; --xp-near: #d3ab82;
+  --xp-bed-0: #b98450; --xp-bed-1: #9c6a3d; --xp-bed-2: #ab7646; --xp-bed-3: #85572f;
+  --xp-salt-band: #d5dcdf; --xp-salt-ink: #35474c; --xp-cap-deep: #3f2817; --xp-cap-ink: #fff4e2;
+  --xp-water: #5fb3b8; --xp-water-deep: #1f7078; --xp-water-line: #e2f6f5; --xp-water-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --xp-dusk: #1c2230; --xp-dawn: #3d3230; --xp-far: #33292a; --xp-near: #2a211f;
+    --xp-bed-0: #6d4a2b; --xp-bed-1: #553820; --xp-bed-2: #614126; --xp-bed-3: #452c18;
+    --xp-salt-band: #b3bcc0; --xp-salt-ink: #1f2c30; --xp-cap-deep: #1d120a; --xp-cap-ink: #fff4e2;
+    --xp-water: #2f8088; --xp-water-deep: #164b52; --xp-water-line: #8fd0d4; --xp-water-ink: #ffffff;
+  }
+}
+:root[data-theme="dark"] {
+  --xp-dusk: #1c2230; --xp-dawn: #3d3230; --xp-far: #33292a; --xp-near: #2a211f;
+  --xp-bed-0: #6d4a2b; --xp-bed-1: #553820; --xp-bed-2: #614126; --xp-bed-3: #452c18;
+  --xp-salt-band: #b3bcc0; --xp-salt-ink: #1f2c30; --xp-cap-deep: #1d120a; --xp-cap-ink: #fff4e2;
+  --xp-water: #2f8088; --xp-water-deep: #164b52; --xp-water-line: #8fd0d4; --xp-water-ink: #ffffff;
+}

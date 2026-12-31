@@ -6,7 +6,7 @@
 
 For each figure.has-explorable, at phone and desktop width, light and dark (reduced motion):
 it must load without script or console errors, move with the arrow keys (Shift: larger steps), follow a drag
-in the drawing, announce a summary in its live region, reset, toggle to the printed image, and pass axe.
+in the drawing, announce a summary in its live region, play and stop, toggle to the printed image, and pass axe.
 While a drag runs, the value line and the explanation must not move (stable numbers).
 Touch, on a phone (is_mobile, real touch events through CDP): dragging the handle changes the value without
 scrolling the page or selecting text; a swipe that starts on the handle does not scroll; one elsewhere on the drawing does.
@@ -16,11 +16,13 @@ Heavy parts, on by default in GitHub Actions (GITHUB_ACTIONS=true), or with --pe
   measure for plain mouse moves over the drawing without a drag (a CI runner without a GPU may not reach 60 fps at 4x for any page).
   --trace also saves a Chromium trace of each drag to SHOT_DIR;
 - videos (VIDEO_DIR, in CI SHOT_DIR/videos): each explainer at phone size, dragged with real touch events, and at desktop
-  size with a mouse, keys, a mark and reset (motion on).
+  size with a mouse, keys, a mark and the play button (motion on).
 No element of the book may reach past the viewport, and the page may not scroll sideways, during or after
 interaction (each explainer moved through its full range). After a jump to an explainer's figure, the figure may
 not move while the explainer replaces the printed image, nor when the toggle switches between the two.
-Usage: uv run scripts/check_explorables.py WEB_DIR AXE_JS [SHOT_DIR [VIDEO_DIR]] [--perf] [--trace]
+Usage: uv run scripts/check_explorables.py WEB_DIR AXE_JS [SHOT_DIR [VIDEO_DIR]] [--perf] [--trace] [--only=FIG[,FIG..]]
+--only checks some figures, for work on one drawing; the full check runs without it.
+--shard=1/3 checks every third figure. check.py runs the shards side by side with --no-perf, then --perf-only alone.
 """
 import functools
 import http.server
@@ -33,9 +35,12 @@ from pathlib import Path
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeout, sync_playwright
 
 ci = os.environ.get("GITHUB_ACTIONS") == "true"
-perf = "--perf" in sys.argv or ci
+perf_only = "--perf-only" in sys.argv
+perf = "--perf" in sys.argv or perf_only or (ci and "--no-perf" not in sys.argv)
+shard, shards = (int(x) for x in next((a.removeprefix("--shard=") for a in sys.argv if a.startswith("--shard=")), "1/1").split("/"))
 trace = "--trace" in sys.argv
-args = [a for a in sys.argv[1:] if a not in ("--perf", "--trace")]
+only = {fig for a in sys.argv if a.startswith("--only=") for fig in a.removeprefix("--only=").split(",")}
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
 web, AXE = Path(args[0]), Path(args[1])
 shots = Path(args[2]) if len(args) > 2 else None
 videos = Path(args[3]) if len(args) > 3 else (shots / "videos" if ci and shots else None)
@@ -91,6 +96,10 @@ def open_explainer(page: Page, fig_id: str):
     return fig, slider
 
 
+def has_handle(fig) -> bool:
+    return fig.locator(".xp-handle:not([hidden])").count() > 0
+
+
 def center_handle(page: Page, fig) -> None:
     """The site's fixed top bar covers the top of the viewport: keep the handle clear of it before a drag."""
     page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-handle").first.element_handle())
@@ -131,9 +140,24 @@ def too_wide(page: Page, where: str, when: str) -> None:
 
 
 def drag(page: Page, fig, steps: int, dy: float, pause: int = 0) -> bool:
-    """Drag the first handle down (dy > 0) or up; True if the value changed."""
+    """Drag the first handle down (dy > 0) or up; True if the value changed. A drawing without a handle: drag the slider."""
     slider = fig.locator("input[type=range]")
     before = slider.input_value()
+    if not has_handle(fig):
+        slider.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        box = slider.bounding_box()
+        at = slider.evaluate("el => (el.value - el.min) / (el.max - el.min)")
+        x, y = box["x"] + 14 + at * (box["width"] - 28), box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        for step in range(1, steps + 1):
+            page.mouse.move(x + dy * step, y)
+            if pause:
+                page.wait_for_timeout(pause)
+        page.mouse.up()
+        page.wait_for_timeout(300)
+        return slider.input_value() != before
     center_handle(page, fig)
     box = fig.locator(".xp-handle").first.bounding_box()
     if box is None:
@@ -162,10 +186,14 @@ with sync_playwright() as p:
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.goto(URL, wait_until="load", timeout=90000)
             ids = page.eval_on_selector_all("figure.has-explorable", "els => els.map(e => e.id)")
+            if missing := only - set(ids):
+                sys.exit(f"--only: no explainer in {sorted(missing)}")
+            ids = [i for i in ids if not only or i in only][shard - 1::shards]
+            tested = [] if perf_only else ids  # The speed test runs alone: other browsers at the same time would slow it.
             if not ids:
                 problems.append("no figure.has-explorable in the page")
             page.add_script_tag(path=str(AXE))
-            for fig_id in ids:
+            for fig_id in tested:
                 where = f"{fig_id} {width} {scheme}"
                 try:
                     fig, slider = open_explainer(page, fig_id)
@@ -185,11 +213,25 @@ with sync_playwright() as p:
                 page.wait_for_timeout(300)
                 if not fig.locator("[aria-live]").inner_text().strip():
                     problems.append(f"{where}: live region is empty after a keyboard move")
-                fig.locator(".xp-reset").click()
+                # Play from the start moves the value on (with reduced motion: to the next mark), and a second press stops it.
+                page.keyboard.press("Home")
                 page.wait_for_timeout(200)
-                if slider.input_value() != start:
-                    problems.append(f"{where}: reset does not restore {start}")
-                if width > 600:
+                low = slider.input_value()
+                play = fig.locator(".xp-play")
+                play.click()
+                page.wait_for_timeout(1500)
+                if slider.input_value() == low:
+                    problems.append(f"{where}: play does not move the value from {low}")
+                play.click()
+                page.wait_for_timeout(100)
+                held = slider.input_value()
+                page.wait_for_timeout(2700)
+                if slider.input_value() != held:
+                    problems.append(f"{where}: play goes on after a second press")
+                # An old map speaks for itself: it has no headline.
+                if fig.locator(".explorable[data-kind=old-map]").count() == 0 and not 0 < len(fig.locator(".xp-headline").inner_text().split()) <= 10:
+                    problems.append(f"{where}: the headline has 0 or more than 10 words: {fig.locator('.xp-headline').inner_text()!r}")
+                if width > 600 and has_handle(fig):
                     # Positions of the label, the unit and the explanation must not change in the middle of a drag.
                     # Positions inside the card (so a shift of the whole page is told apart), plus the card itself.
                     probe = """f => { const card = f.querySelector('.explorable').getBoundingClientRect();
@@ -227,7 +269,7 @@ with sync_playwright() as p:
                 if not (drag(page, fig, 10, 12) or drag(page, fig, 10, -12)):
                     problems.append(f"{where}: dragging in the drawing does not change the value")
                 hit = page.evaluate("el => el.getBoundingClientRect().width", fig.locator(".xp-handle").first.element_handle())
-                if hit < 44:
+                if has_handle(fig) and hit < 44:
                     problems.append(f"{where}: handle touch target is {hit:.0f} px, under 44")
                 marks = fig.locator(".xp-mark")
                 if marks.count():
@@ -256,7 +298,7 @@ with sync_playwright() as p:
     # printed image, and the toggle between the two does not move it either (scroll anchoring can shift the page).
     for width, height in ((393, 852), (1280, 900)):
         page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
-        for fig_id in ids:
+        for fig_id in tested:
             where = f"{fig_id} {width} jump"
             page.goto(f"{URL}#{fig_id}", wait_until="load", timeout=90000)
             fig = page.locator(f"#{fig_id}")
@@ -303,11 +345,13 @@ with sync_playwright() as p:
         touch("touchEnd")
         page.wait_for_timeout(500)
 
-    for fig_id in ids:
+    for fig_id in tested:
         where = f"{fig_id} touch"
         fig, slider = open_explainer(page, fig_id)
-        page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-stage").element_handle())
-        page.wait_for_timeout(600)
+        if not has_handle(fig):  # Only the native slider: the browser handles its touch.
+            continue
+        center_handle(page, fig)  # On a tall map the slider, stuck to the bottom of the screen, may cover the handle until then.
+        page.wait_for_timeout(2800)  # The first-view hint moves the handle for about 2 s.
         box = fig.locator(".xp-handle").bounding_box()
         hx, hy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         y0, v0 = page.evaluate("scrollY"), slider.input_value()
@@ -325,7 +369,8 @@ with sync_playwright() as p:
         hx = box["x"] + box["width"] / 2
         sx = stage["x"] + 30 if hx > stage["x"] + stage["width"] / 2 else stage["x"] + stage["width"] - 30
         y0 = page.evaluate("scrollY")
-        finger(sx, stage["y"] + stage["height"] * 0.6, -8)
+        top, bottom = max(stage["y"], 70), min(stage["y"] + stage["height"], 700)  # The part of the drawing on the screen.
+        finger(sx, top + (bottom - top) * 0.6, -8)
         if page.evaluate("scrollY") - y0 < 40:
             problems.append(f"{where}: a vertical swipe on the drawing away from the handle does not scroll the page")
     context.close()
@@ -374,12 +419,12 @@ with sync_playwright() as p:
             problems.append(f"{fig_id}: slow drag at 4x CPU: longest task {stats['long']:.0f} ms, p95 frame {stats['p95']:.1f} ms (allowed {floor:.1f})")
     page.close()
 
-    # Videos for review: scroll in (the hint plays), drag down and up, Shift steps, a mark, reset.
+    # Videos for review: scroll in (the hint plays), drag down and up, Shift steps, a mark, play.
     if videos:
         videos.mkdir(parents=True, exist_ok=True)
         for name, size in (("phone", {"width": 393, "height": 852}), ("desktop", {"width": 1280, "height": 800})):
             for fig_id in ids:
-                tmp = videos / "tmp"
+                tmp = videos / f"tmp-{shard}"  # Shards record at the same time.
                 phone = name == "phone"
                 context = browser.new_context(viewport=size, record_video_dir=str(tmp), record_video_size=size,
                                               reduced_motion="no-preference", has_touch=phone, is_mobile=phone)
@@ -388,7 +433,7 @@ with sync_playwright() as p:
                 fig, slider = open_explainer(page, fig_id)
                 page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-stage").element_handle())
                 page.wait_for_timeout(2600)  # The first-view hint plays.
-                if phone:
+                if phone and has_handle(fig):
                     # A real finger drag on the handle, down then up: the page must stay still in the video.
                     tcdp = context.new_cdp_session(page)
                     for sign in (1, -1):
@@ -413,39 +458,12 @@ with sync_playwright() as p:
                 if marks.count():
                     marks.nth(marks.count() // 2).click()
                     page.wait_for_timeout(800)
-                fig.locator(".xp-reset").click()
-                page.wait_for_timeout(1000)
+                page.keyboard.press("Home")
+                fig.locator(".xp-play").click()
+                page.wait_for_timeout(13000)
                 video = page.video
                 context.close()
                 shutil.move(video.path(), videos / f"{fig_id}-{name}.webm")
-                shutil.rmtree(tmp, ignore_errors=True)
-        # PR media: the sinkhole explainer at phone width, light and dark: the level drops from 400 to 430 m while
-        # the water flows (video), and stills at 400, 415 and 430 m.
-        if "fig-a14-07" in ids:
-            for scheme in ("light", "dark"):
-                tmp = videos / "tmp"
-                size = {"width": 393, "height": 852}
-                context = browser.new_context(viewport=size, record_video_dir=str(tmp), record_video_size=size, color_scheme=scheme,
-                                              reduced_motion="no-preference", has_touch=True, is_mobile=True)
-                page = context.new_page()
-                page.goto(URL, wait_until="load", timeout=90000)
-                fig, slider = open_explainer(page, "fig-a14-07")
-                page.evaluate("el => el.scrollIntoView({block: 'center'})", fig.locator(".xp-stage").element_handle())
-                page.wait_for_timeout(2600)  # The first-view hint plays and ends.
-                set_level = "(el, v) => { el.value = String(v); el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); }"
-                slider.evaluate(set_level, 400)
-                page.wait_for_timeout(1500)
-                for level in range(400, 431):
-                    slider.evaluate(set_level, level)
-                    page.wait_for_timeout(110)
-                page.wait_for_timeout(2000)
-                for level in (400, 415, 430):
-                    slider.evaluate(set_level, level)
-                    page.wait_for_timeout(700)
-                    shot(page, fig.locator(".explorable"), videos / f"pr-sinkholes-phone-{scheme}-{level}.png")
-                video = page.video
-                context.close()
-                shutil.move(video.path(), videos / f"pr-sinkholes-phone-{scheme}.webm")
                 shutil.rmtree(tmp, ignore_errors=True)
     browser.close()
 srv.shutdown()

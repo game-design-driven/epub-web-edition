@@ -48,6 +48,7 @@ PIPELINE = CONTENT.parent.parent
 TOOLS = PIPELINE / ".tools"
 SMOKE = CONTENT / "scripts" / "smoke_site.py"
 EXPLORABLES = CONTENT / "scripts" / "check_explorables.py"
+SHARDS = 3  # Explainer checks side by side: about 2 minutes a figure, and a CI runner has 4 cores.
 RECORD = CONTENT / "scripts" / "record_site.py"
 AXE = TOOLS / "axe" / "package" / "axe.min.js"
 EPUB = CONTENT / "dist" / "release" / "eli-raz.epub"
@@ -294,8 +295,9 @@ def main() -> None:
         heavy.append(([*uv, SMOKE, WEB, AXE] + (["--axe-full"] if a.axe_full or a.full else []), None))
         names.append("smoke")
     if a.explorables or a.full:
-        heavy.append(([*uv, EXPLORABLES, WEB, AXE, CONTENT / "dist" / "explorables"], None))
-        names.append("explorables")
+        for shard in range(1, SHARDS + 1):
+            heavy.append(([*uv, EXPLORABLES, WEB, AXE, CONTENT / "dist" / "explorables", "--no-perf", f"--shard={shard}/{SHARDS}"], None))
+            names.append("explorables")
     if a.record or a.full:
         heavy.append(([*uv, RECORD, WEB, CONTENT / "dist" / "record"], None))
         names.append("record")
@@ -303,6 +305,8 @@ def main() -> None:
         heavy.append(([*uv, "tools/verify.py"], PIPELINE))
         names.append("sample")
     outs = run_parallel(heavy, {i: n for i, n in enumerate(names) if n in groups}) if heavy else []
+    if a.explorables or a.full:  # Alone: other browsers at the same time would slow the drags that it measures.
+        run_parallel([([*uv, EXPLORABLES, WEB, AXE, "--perf-only"], None)], {0: "explorables"} if "explorables" in groups else {})
     if check and "0 fatals / 0 errors" not in outs[0]:
         if "epubcheck" not in groups:
             sys.exit("EPUBCheck reported errors")
