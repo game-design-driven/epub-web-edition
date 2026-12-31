@@ -156,11 +156,11 @@ def without_names(figure: str, source: str, items: list[dict]) -> dict:
     return {"image": f"site/media/old-maps/{target.name}", "width": grey.shape[1], "height": grey.shape[0], "names": items}
 
 
-def printed(figure: str, source: str, name: str = "printed") -> dict:
+def printed(figure: str, source: str, name: str = "printed", quality: int = 94) -> dict:
     """The map as the book prints it, not enlarged and not sharpened."""
     MEDIA.mkdir(parents=True, exist_ok=True)
     target = MEDIA / f"{figure}-{name}.webp"
-    Image.open(ORIGINALS / source).convert("RGB").save(target, "WEBP", quality=94, method=6)
+    Image.open(ORIGINALS / source).convert("RGB").save(target, "WEBP", quality=quality, method=6)
     return media(target.name, target)
 
 
@@ -209,10 +209,10 @@ if __name__ == "__main__":
     write("fig-a07-02", "מפת פויטינגר, המאה הרביעית", [he(without_names("fig-a07-02", "p040-x169-replacement.jpg", PEUTINGER)), (OLD, printed("fig-a07-02", "p040-x169.jpeg"))])
     write("fig-a07-04", "מפה לטינית, 1584", [he(without_names("fig-a07-04", "p042-x177-replacement.jpg", MAP_1584)), (OLD, printed("fig-a07-04", "p042-x177.png")),
                                             # Same coast, names and Latin text (compared 2026-12-31). Commons: File:Abraham_Ortelius,_Terra_Sancta_(FL199985668_2368835).jpg
-                                            ("מפת אורטליוס", {**printed("fig-a07-04", "ortelius-terra-sancta-dead-sea.jpg", "ortelius"), "note": "המפה שבספר נעשתה, ככל הנראה, לפי מפת ארץ הקודש של לאיקסטיין וסחרוטן, שפרסם אברהם אורטליוס. כאן קטע ממנה בהדפסה מ־1598. סריקה: אוסף המפות ע\"ש ערן לאור, הספרייה הלאומית, דרך ויקישיתוף, נחלת הכלל."})])
+                                            ("מפת אורטליוס", {**printed("fig-a07-04", "ortelius-terra-sancta-dead-sea.jpg", "ortelius", 55), "note": "המפה שבספר נעשתה, ככל הנראה, לפי מפת ארץ הקודש של לאיקסטיין וסחרוטן, שפרסם אברהם אורטליוס. כאן קטע ממנה בהדפסה מ־1598. סריקה: אוסף המפות ע\"ש ערן לאור, הספרייה הלאומית, דרך ויקישיתוף, נחלת הכלל."})])
     write("fig-a07-05", "מפת פולר, 1650", [he({**book("p043-x181-replacement.jpg"), "names": [{"text": s, "at": [x, y], "size": 34, "paper": True} for s, x, y in FULLER]}, " סומנו המקומות העיקריים."),
                                            (OLD, book("p043-x181-replacement.jpg")), now("fig-a07-05")])
     write("fig-a07-07", "מפת זאטצן, 1806", [he(without_names("fig-a07-07", "p045-x189-replacement.jpg", SEETZEN), " שמות שהשתבשו בהעתקה תורגמו לפי הלוח המקורי מ־1859."),
                                             (OLD, printed("fig-a07-07", "p045-x189.png")),
-                                            ("הלוח מ־1859", {**printed("fig-a07-07", "seetzen-1859-plate-2-south.jpg", "plate"), "note": "קטע מלוח 2 בכרך הרביעי של ספר מסעותיו של זאטצן, ברלין 1859. סריקה: ספריית אוניברסיטת היידלברג, נחלת הכלל."}),
+                                            ("הלוח מ־1859", {**printed("fig-a07-07", "seetzen-1859-plate-2-south.jpg", "plate", 80), "note": "קטע מלוח 2 בכרך הרביעי של ספר מסעותיו של זאטצן, ברלין 1859. סריקה: ספריית אוניברסיטת היידלברג, נחלת הכלל."}),
                                             now("fig-a07-07")])
