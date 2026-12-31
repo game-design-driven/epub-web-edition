@@ -36,3 +36,4 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 /* Dialogs open with a short scale and fade (html.motion only). */
 .motion dialog[open] { animation: pop-in var(--dur-base) var(--ease-out); }
 .motion dialog[open]::backdrop { animation: fade-in var(--dur-base) var(--ease-out); }
+.search-results .search-more button { width: 100%; min-height: 2.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--rule); border-radius: var(--radius-s); color: var(--accent); text-align: center; }

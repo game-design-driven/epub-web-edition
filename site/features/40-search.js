@@ -216,6 +216,7 @@ function showRecent() {
   hint.textContent = "מספר עמוד, כמו 120 או עמ' 120, מוביל לעמוד בספר המודפס.";
   results.append(hint);
 }
+const FIRST_RESULTS = 80;
 async function runSearch() {
   const query = input.value;
   const terms = tokenize(query).map((t) => t.word);
@@ -229,12 +230,28 @@ async function runSearch() {
   const seen = new Set(); // A block and its variant can both match: keep the better hit.
   const hits = (terms.length ? rank(index, terms) : []).filter((h) => !seen.has(h.e.id) && seen.add(h.e.id));
   status.textContent = hits.length === 0 && jumps.length === 0 ? "לא נמצאו תוצאות" : hits.length === 1 ? "תוצאה אחת" : hits.length ? `${hits.length} תוצאות` : "";
-  for (const { e, marks } of hits.slice(0, 80)) {
+  const show = ({ e, marks }) => {
     const where = [e.section, e.page ? `עמ' ${e.page}` : null].filter(Boolean).join(" · ");
     results.append(resultItem({
       href: `#${e.id}`, where, body: snippet(e, marks), thumb: e.thumb,
       tile: e.kind === "heading" ? placeTile(e.chapter) : null, onPick: () => pick(e.id, [...new Set(marks.map((m) => e.text.slice(m.start, m.end)))]),
     }));
+  };
+  // The first results at once; the rest on request, so a common word stays fast to type.
+  hits.slice(0, FIRST_RESULTS).forEach(show);
+  if (hits.length > FIRST_RESULTS) {
+    const li = document.createElement("li");
+    li.className = "search-more";
+    const more = document.createElement("button");
+    more.type = "button";
+    more.textContent = `עוד ${hits.length - FIRST_RESULTS} תוצאות`;
+    more.addEventListener("click", () => {
+      li.remove();
+      hits.slice(FIRST_RESULTS).forEach(show);
+      results.children[jumps.length + FIRST_RESULTS]?.querySelector("a")?.focus();
+    });
+    li.append(more);
+    results.append(li);
   }
 }
 overlayOpeners["search-dialog"] = () => searchDialog.showModal();

@@ -282,6 +282,10 @@ with sync_playwright() as p:
                     f"#{fig_id}")
                 if violations:
                     problems.append(f"{where}: axe {violations}")
+                if "keeps-photo" in fig.get_attribute("class"):  # No toggle: the photo and the card show together.
+                    if not fig.locator(":scope > img").is_visible():
+                        problems.append(f"{where}: the photo is hidden")
+                    continue
                 fig.get_by_role("button", name="האיור המודפס").click()
                 if not fig.locator(":scope > img").is_visible() or fig.locator(".explorable").is_visible():
                     problems.append(f"{where}: the toggle does not show the printed image")
@@ -319,6 +323,8 @@ with sync_playwright() as p:
                 problems.append(f"{where}: the figure moved {moved:.0f} px while the explainer replaced the printed image; "
                                 f"[ms, top, scrollY, height, shown] at each change: {changes}")
                 continue  # The toggle check below would only measure Playwright scrolling the moved figure into view.
+            if "keeps-photo" in fig.get_attribute("class"):
+                continue
             for name in ("האיור המודפס", "הדגמה אינטראקטיבית"):
                 before = top()
                 fig.get_by_role("button", name=name).click()

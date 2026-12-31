@@ -1,0 +1,10 @@
+{
+  "join": [
+    {"first": "a34-p043", "rest": "a34-p044", "note": "PDF page 272: one printed paragraph that wraps beside the dolomite drawing. The EPUB reads the narrow lines as a new paragraph, so the drawing splits the sentence."}
+  ],
+  "keys": [
+    {"figure": "fig-a14-24", "title": "a14-p066", "text": "a14-p067",
+     "items": [["אתרי בולענים", "#f2e23a"], ["היתכנות גבוהה", "#c02fae"], ["היתכנות נמוכה", "#7cc53b"]],
+     "note": "PDF page 124: the colour key printed beside the map."}
+  ]
+}

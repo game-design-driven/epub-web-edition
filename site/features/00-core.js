@@ -137,6 +137,9 @@ function scrollToElement(el) {
 const PAGE_MARK = '[data-epub-type="pagebreak"]';
 function jumpTarget(id) {
   const el = document.getElementById(id);
+  // A chapter that opens with pictures has its title below them, often below the screen. Land on the title, so the
+  // reader sees which chapter this is; the pictures are right above it.
+  if (el?.matches(":is(section.chapter, section.part):has(> figure ~ :is(h1, h2))")) return el.querySelector(":scope > :is(h1, h2)");
   if (!el?.matches(PAGE_MARK)) return el;
   const marks = [...document.querySelectorAll(PAGE_MARK)], at = marks.indexOf(el);
   for (const mark of [...marks.slice(at), ...marks.slice(0, at).reverse()]) {

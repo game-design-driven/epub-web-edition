@@ -133,3 +133,5 @@ The reader sees the corrected text with a dagger (†) that opens an edition not
 | 2026-11-24 | Tables on PDF pages 281, 282, 285 as sortable tables; printed image kept under each | Transcribed from the printed images |
 | 2026-11-24 | Live Dead Sea level chart after the chart on PDF page 113 | Water Authority, data.gov.il (scripts/dead_sea_level.py) |
 | 2026-11-24 | Footer link to the National Library record of Eli's filmed interview | NLI catalogue |
+| 2026-12-31 | Web page only (site/text-layout.json): the paragraph that the drawing on PDF page 272 split in the middle of a sentence is one paragraph again (a34-p043, a34-p044); the colour key of the map on PDF page 124 (a14-p066, a14-p067) stands under the map with its three colours. No word changed | The printed pages; colours read from the page scan |
+| 2026-12-31 | The photos "שיטפון במפל קומראן" (fig-a36-01) and the Lake Lisan shorelines (fig-a34-07) show again above their explainers, which had covered them | The printed pages |

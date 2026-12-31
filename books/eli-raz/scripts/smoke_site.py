@@ -228,7 +228,7 @@ async def live_views(browser: Browser, url: str) -> list[str]:
 
 
 async def page_jumps(browser: Browser, url: str) -> list[str]:
-    """Jump to printed pages through the search dialog's own targets: each must land at the jump line."""
+    """Jump to printed pages through the search dialog's own targets: each must land at the jump line. A jump to a chapter must show its title."""
     page = await browser.new_page(viewport={"width": 393, "height": 852}, reduced_motion="reduce")
     await page.goto(url, wait_until="load", timeout=LOAD_TIMEOUT_MS)
     ids = await page.evaluate("[...document.querySelectorAll('.book [data-epub-type=\"pagebreak\"]')].map(m => m.id)")
@@ -239,6 +239,13 @@ async def page_jumps(browser: Browser, url: str) -> list[str]:
         off = await page.evaluate("id => { const el = jumpTarget(id); return el.checkVisibility() ? Math.round(el.getBoundingClientRect().top - jumpOffset()) : null; }", mark)
         if off is None or abs(off) > 6:
             problems.append(f"393 page jumps: #{mark} lands {'nowhere' if off is None else f'{off} px off the jump line'}")
+    chapters = await page.evaluate("[...document.querySelectorAll('.book section.chapter[id]')].map(s => s.id)")
+    for chapter in chapters[::3]:
+        await page.evaluate("id => goTo(id)", chapter)
+        await page.wait_for_timeout(300)
+        top = await page.evaluate("id => document.querySelector(`#${id} :is(h1, h2)`).getBoundingClientRect().top", chapter)
+        if not 0 < top < 852 / 2:
+            problems.append(f"393 chapter jumps: the title of #{chapter} is at {top:.0f} px, not in the upper half of the screen")
     await page.close()
     return problems
 
